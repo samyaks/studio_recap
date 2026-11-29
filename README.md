@@ -37,7 +37,7 @@ Click "Try it with a sample studio" on the create page to load `public/samples/d
    - `UNLOCK_PRIVATE_KEY`: the whole contents of `keys/private.pem`
    - `RESEND_API_KEY` and `MAIL_FROM` (for example `Studio Recap <codes@yourdomain.com>`, on a domain verified in Resend)
    - `OWNER_EMAIL`: your own address. You get a note for every sale, and for any sale that needs a code by hand.
-   - optional: `CONTACT_EMAIL` (reply-to for buyers), `SITE_URL`, `PAYMENT_LINK_ID` (a `plink_...` id, so other payment-link products on the same Stripe account don't trigger codes). Checkout Sessions from the site have no payment link; they still get a code because they carry the studio in metadata.
+   - optional: `CONTACT_EMAIL` (reply-to for buyers), `SITE_URL` (required for owner sign-in: an https URL, used to build the emailed link), `PAYMENT_LINK_ID` (a `plink_...` id, so other payment-link products on the same Stripe account don't trigger codes). Checkout Sessions from the site have no payment link; they still get a code because they carry the studio in metadata.
    - optional D1 binding `DB`, with a `purchases` table of `id`, `user_email`, `studio_name`, `studio_key`, `year`, `status`, `created_at`. The webhook inserts a `paid` row after it emails the code. Without the binding, the email still goes out.
    - optional KV namespaces: `UNLOCK_SENT`, so Stripe's retries never send a second email, and `CLIENT_ERRORS`, to keep a sample of error reports for 30 days (set `KEEP_ALL_ERRORS` to keep every one)
 7. In Stripe, add a webhook endpoint at `https://YOUR-SITE/api/stripe-webhook` for `checkout.session.completed` and `checkout.session.async_payment_succeeded`, and copy its signing secret into step 6.

@@ -304,12 +304,16 @@ test('verify: the same email signs in again on the same user', async () => {
   assert.equal(db.tables.sessions[1].user_id, db.tables.users[0].id);
 });
 
-test('login: with no SITE_URL the link uses the request origin, and the pages handlers are wired', async () => {
+test('login: refuses to build a link without an https SITE_URL, API answers are no-store, and the pages handlers are wired', async () => {
   const db = memoryDb();
   const { sent, fetchImpl } = mailer();
-  const res = await handleLogin(post('owner@studio.example'), env(db, { SITE_URL: '' }), { fetchImpl, now: NOW });
-  assert.equal(res.status, 200);
-  assert.equal(new URL(linkFrom(sent)).origin, 'https://recap.example.com');
+  for (const bad of ['', 'http://recap.example.com']) {
+    const res = await handleLogin(post('owner@studio.example'), env(db, { SITE_URL: bad }), { fetchImpl, now: NOW });
+    assert.equal(res.status, 500);
+  }
+  assert.equal(sent.length, 0);
+  const ok = await handleLogin(post('owner@studio.example'), env(db), { fetchImpl, now: NOW });
+  assert.equal(ok.headers.get('cache-control'), 'no-store');
   const posted = await onRequestPost({ request: post('nope'), env: env(db) });
   assert.equal(posted.status, 400);
   const opened = await onRequestGet({ request: new Request('https://recap.example.com/api/login'), env: env(db) });
@@ -317,4 +321,5 @@ test('login: with no SITE_URL the link uses the request origin, and the pages ha
   assert.equal(await opened.text(), 'This sign-in link has expired.');
   const who = await onRequestMe({ request: new Request('https://recap.example.com/api/me'), env: env(db) });
   assert.equal(who.status, 401);
+  assert.equal(who.headers.get('cache-control'), 'no-store');
 });

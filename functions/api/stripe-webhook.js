@@ -76,7 +76,7 @@ export function recapYear(session, now = new Date()) {
 }
 
 function json(obj, status = 200) {
-  return new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } });
+  return new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 }
 
 // Best effort: the email has already gone, so a KV failure must not make Stripe retry and resend it.

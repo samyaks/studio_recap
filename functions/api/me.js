@@ -3,7 +3,7 @@
 import { SESSION_COOKIE, emailForSession, iso, purchasesForEmail, readCookie, sha256Hex } from '../../server/accounts.js';
 
 function json(obj, status = 200) {
-  return new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } });
+  return new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 }
 
 function signedOut() {

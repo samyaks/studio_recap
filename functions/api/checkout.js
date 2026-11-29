@@ -11,7 +11,7 @@ const MAX_NAME = 120;
 const MAX_EMAIL = 200;
 
 function json(obj, status = 200) {
-  return new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } });
+  return new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 }
 
 // Same characters the webhook strips: the name is stored on the Checkout Session and later emailed.

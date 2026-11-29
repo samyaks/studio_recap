@@ -19,11 +19,11 @@ import {
 const MAX_BODY = 4 * 1024;
 
 function json(obj, status = 200) {
-  return new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } });
+  return new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 }
 
 function expiredLink() {
-  return new Response('This sign-in link has expired.', { status: 400, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  return new Response('This sign-in link has expired.', { status: 400, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
 }
 
 // Reads at most `max` bytes, so a huge body is refused without being stored whole.
@@ -49,8 +49,9 @@ async function readCapped(request, max) {
   return new TextDecoder().decode(all);
 }
 
-function siteBase(env, request) {
-  return String((env && env.SITE_URL) || new URL(request.url).origin).trim().replace(/\/+$/, '');
+// The sign-in link is only ever built from the configured SITE_URL, never from the request's Host.
+function siteBase(env) {
+  return String((env && env.SITE_URL) || '').trim().replace(/\/+$/, '');
 }
 
 export async function handleLogin(request, env, { fetchImpl = fetch, now = Date.now() } = {}) {
@@ -60,7 +61,7 @@ export async function handleLogin(request, env, { fetchImpl = fetch, now = Date.
   try { body = JSON.parse(raw || ''); } catch { return json({ error: 'bad request' }, 400); }
   const email = normalizeEmail(body && body.email);
   if (!email) return json({ error: 'bad email' }, 400);
-  if (!env || !env.RESEND_API_KEY || !env.MAIL_FROM || !env.DB) return json({ error: 'not set up' }, 500);
+  if (!env || !env.RESEND_API_KEY || !env.MAIL_FROM || !env.DB || !/^https:\/\/[^/\s]+/i.test(siteBase(env))) return json({ error: 'not set up' }, 500);
 
   // A second click inside a minute gets the same answer and no second email.
   if (await hasFreshLoginToken(env.DB, email, now)) return json({ ok: true });
@@ -68,7 +69,7 @@ export async function handleLogin(request, env, { fetchImpl = fetch, now = Date.
   const token = newToken();
   const tokenHash = await sha256Hex(token);
   await saveLoginToken(env.DB, { tokenHash, email, expiresAt: iso(now + LOGIN_TTL_MS) });
-  const link = `${siteBase(env, request)}/api/login?token=${token}`;
+  const link = `${siteBase(env)}/api/login?token=${token}`;
   try {
     await sendMail(env, {
       to: email,
@@ -98,6 +99,7 @@ export async function handleLoginVerify(request, env, { now = Date.now() } = {})
     status: 302,
     headers: {
       Location: '/create.html',
+      'Cache-Control': 'no-store',
       'Set-Cookie': sessionCookie(session),
     },
   });
