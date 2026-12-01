@@ -7,7 +7,7 @@ It is a static site with a few small Cloudflare Pages Functions: checkout, email
 ## Pages
 
 - `public/index.html`: landing page with a live sample recap.
-- `public/create.html`: the owner tool. Upload CSV, check columns, brand it, review who gets what. Two members can be viewed before paying. Unlock the rest starts Stripe Checkout; after they pay and sign in, the full link file and studio image download. A pasted unlock code still works.
+- `public/create.html`: the owner tool. Upload CSV, check columns, brand it, review who gets what. Two members can be viewed before paying. Unlock the rest opens Stripe's card form right inside step 5 (embedded Checkout), so the upload and settings stay loaded. When payment goes through, the page unlocks itself and the full link file and studio image download. The code is also emailed as a backup, and "Already paid?" in step 5 takes a pasted code or an email sign-in.
 - `public/r.html`: the member recap that each link opens.
 
 ## Run it locally
@@ -28,11 +28,12 @@ Click "Try it with a sample studio" on the create page to load `public/samples/d
    This writes `keys/private.pem` (keep it secret, it is gitignored; save a copy in your password manager, since losing it means you can't make codes) and puts the public key and the landing page's sample code in `public/js/config.js`. Commit `config.js`: the site is deployed from the repo, so the public key must be in it.
 2. In `public/js/config.js`, fill in `paymentLink`, `contactEmail`, `legalName` and `legalAddress` (the business that sells it). Leave `signedLinks` off unless your studios send links through tools that take merge fields over 255 characters (see Known limits).
 3. Have a lawyer read `public/legal.html` (terms and privacy, written as a draft) and change what they ask.
-4. In Stripe test mode, add a one-time Price for $149 (one studio-year) and copy its id (`price_...`). The site creates the Checkout Session (`POST /api/checkout`) after the owner has a studio name, a year and an email, and Stripe collects the card. A payment link is not required for that. An old payment link still gets a code if it collects the buyer's email and has two required custom fields: a text field with key `studioname` ("Studio name, as you'll type it in the tool") and a dropdown with key `recapyear`, one option per year you sell, with the year itself as the option's value (such as `2026`).
+4. In Stripe test mode, add a one-time Price for $149 (one studio-year) and copy its id (`price_...`). The site creates an embedded Checkout Session (`POST /api/checkout`) once the owner has a studio name and a year; Stripe's form inside step 5 collects the email and the card. `GET /api/checkout-status?session_id=cs_...` then returns the unlock code for a paid session, so the page unlocks without leaving. A payment link is not required for that. An old payment link still gets a code if it collects the buyer's email and has two required custom fields: a text field with key `studioname` ("Studio name, as you'll type it in the tool") and a dropdown with key `recapyear`, one option per year you sell, with the year itself as the option's value (such as `2026`).
 5. Deploy to Cloudflare Pages: connect the repo with build output directory `public`, no build command. The `functions/` folder at the root is picked up on its own.
 6. In the Pages project, add these secrets and variables, then redeploy:
    - `STRIPE_SECRET_KEY`: the secret key (`sk_test_...` in test mode). Checkout uses it server-side and never sends it to the browser.
-   - `STRIPE_PRICE_ID`: the Price id from step 4 (`price_...`)
+   - `STRIPE_PRICE_ID`: the Price id from step 4 (`price_...`, not the `prod_...` product id)
+   - `STRIPE_PUBLISHABLE_KEY`: the publishable key (`pk_test_...` in test mode, `pk_live_...` in live). It is public; the browser uses it to show Stripe's card form.
    - `STRIPE_WEBHOOK_SECRET`: from the Stripe webhook below
    - `UNLOCK_PRIVATE_KEY`: the whole contents of `keys/private.pem`
    - `RESEND_API_KEY` and `MAIL_FROM` (for example `Studio Recap <codes@yourdomain.com>`, on a domain verified in Resend)
@@ -41,8 +42,8 @@ Click "Try it with a sample studio" on the create page to load `public/samples/d
    - optional D1 binding `DB`, with a `purchases` table of `id`, `user_email`, `studio_name`, `studio_key`, `year`, `status`, `created_at`. The webhook inserts a `paid` row after it emails the code. Without the binding, the email still goes out.
    - optional KV namespaces: `UNLOCK_SENT`, so Stripe's retries never send a second email, and `CLIENT_ERRORS`, to keep a sample of error reports for 30 days (set `KEEP_ALL_ERRORS` to keep every one)
 7. In Stripe, add a webhook endpoint at `https://YOUR-SITE/api/stripe-webhook` for `checkout.session.completed` and `checkout.session.async_payment_succeeded`, and copy its signing secret into step 6.
-8. Make a test purchase and check the code email arrives and unlocks the tool.
-9. Switch Stripe to live mode and repeat steps 4 and 7 there: live mode has its own Price and its own webhook signing secret. Put the live secret key in `STRIPE_SECRET_KEY`, the live Price id in `STRIPE_PRICE_ID` and the live signing secret in `STRIPE_WEBHOOK_SECRET`. If you still use a payment link, put the live link in `paymentLink` and the live `plink_...` id in `PAYMENT_LINK_ID`, then redeploy.
+8. Make a test purchase with card `4242 4242 4242 4242` (any future date, any CVC): the page should unlock on its own, and the code email should arrive.
+9. Switch Stripe to live mode and repeat steps 4 and 7 there: live mode has its own Price and its own webhook signing secret. Put the live secret key in `STRIPE_SECRET_KEY`, the live publishable key in `STRIPE_PUBLISHABLE_KEY`, the live Price id in `STRIPE_PRICE_ID` and the live signing secret in `STRIPE_WEBHOOK_SECRET`. If you still use a payment link, put the live link in `paymentLink` and the live `plink_...` id in `PAYMENT_LINK_ID`, then redeploy.
 10. Set an uptime check on the landing page with any uptime service.
 
 ## After a studio pays
@@ -53,7 +54,7 @@ The webhook emails the buyer their code. If a sale had no studio name, or you wa
 node scripts/make-unlock-code.mjs "Studio Name" 2026
 ```
 
-They paste the code into step 5 and their links and images lose the PREVIEW mark. The code only works for that studio name and year (case, spaces and punctuation don't matter).
+If they come back later, they paste the code under "Already paid?" in step 5 and their links and images lose the PREVIEW mark. The code only works for that studio name and year (case, spaces and punctuation don't matter).
 
 ## Errors
 

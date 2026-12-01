@@ -1,10 +1,14 @@
-// Starts a Stripe Checkout for one studio-year. The owner has already given a studio name,
-// a year and an email; Stripe hosts the card form. The webhook emails the unlock code.
+// Starts an embedded Stripe Checkout for one studio-year. The owner has a studio name and a year;
+// the email is optional (a signed-in owner's email is passed so Stripe can prefill it, and Stripe asks
+// for it otherwise). The card form opens inside the owner tool, so the owner never leaves the page
+// and their upload stays loaded. /api/checkout-status then hands the page the unlock code, and the
+// webhook emails the same code as a backup.
 //
-// STRIPE_SECRET_KEY   secret key (sk_test_... or sk_live_...). Never sent to the browser or written to logs.
-// STRIPE_PRICE_ID     price_... for the $149 one-time price
-// SITE_URL            optional, e.g. https://studiorecap.com (defaults to this request's origin)
+// STRIPE_SECRET_KEY       secret key (sk_test_... or sk_live_...). Never sent to the browser or written to logs.
+// STRIPE_PUBLISHABLE_KEY  publishable key (pk_test_... or pk_live_...), sent to the browser to show the card form
+// STRIPE_PRICE_ID         price_... for the $149 one-time price
 import { normalizeStudioName } from '../../public/js/lib/unlock.js';
+import { STRIPE_VERSION } from '../../server/stripe.js';
 
 const MAX_BODY = 8192; // 8kb
 const MAX_NAME = 120;
@@ -38,11 +42,6 @@ async function readCapped(request, max) {
   return new TextDecoder().decode(all);
 }
 
-function siteBase(env, request) {
-  const configured = typeof env.SITE_URL === 'string' ? env.SITE_URL.trim() : '';
-  return (configured || new URL(request.url).origin).replace(/\/+$/, '');
-}
-
 // Integer 2000 through 2100. A numeric string is accepted so a form field can send "2026".
 function parseYear(v) {
   if (typeof v === 'number' && Number.isInteger(v)) return v;
@@ -68,23 +67,27 @@ export async function handleCheckout(request, env, { fetchImpl = fetch } = {}) {
   if (!name || name.length > MAX_NAME || !normalizeStudioName(name)) return json({ error: 'bad studio name' }, 400);
   const year = parseYear(body.year);
   if (year == null || year < 2000 || year > 2100) return json({ error: 'bad year' }, 400);
-  if (!validEmail(body.email)) return json({ error: 'bad email' }, 400);
-  // Checked after the body is valid, and never sent anywhere but Stripe's Authorization header.
-  if (!env.STRIPE_SECRET_KEY || !env.STRIPE_PRICE_ID) return json({ error: 'not set up' }, 500);
+  const email = typeof body.email === 'string' ? body.email.trim() : '';
+  if (email && !validEmail(email)) return json({ error: 'bad email' }, 400);
+  // Checked after the body is valid. The secret key is never sent anywhere but Stripe's Authorization header.
+  const publishableKey = typeof env.STRIPE_PUBLISHABLE_KEY === 'string' ? env.STRIPE_PUBLISHABLE_KEY.trim() : '';
+  if (!env.STRIPE_SECRET_KEY || !env.STRIPE_PRICE_ID || !/^pk_(test|live)_[A-Za-z0-9]+$/.test(publishableKey)) {
+    return json({ error: 'not set up' }, 500);
+  }
 
   const studioKey = normalizeStudioName(name);
-  const site = siteBase(env, request);
   const params = new URLSearchParams();
   params.set('mode', 'payment');
+  params.set('ui_mode', 'embedded_page');
+  // Never leave the page: redirect-based payment methods are turned off, cards and wallets stay.
+  params.set('redirect_on_completion', 'never');
   params.set('line_items[0][price]', env.STRIPE_PRICE_ID);
   params.set('line_items[0][quantity]', '1');
-  params.set('customer_email', body.email);
+  if (email) params.set('customer_email', email);
   params.set('client_reference_id', `${studioKey}:${year}`);
   params.set('metadata[studio_name]', name);
   params.set('metadata[year]', String(year));
   params.set('metadata[studio_key]', studioKey);
-  params.set('success_url', `${site}/create.html?checkout=success`);
-  params.set('cancel_url', `${site}/create.html?checkout=cancel`);
   params.set('allow_promotion_codes', 'true');
 
   let res;
@@ -94,6 +97,7 @@ export async function handleCheckout(request, env, { fetchImpl = fetch } = {}) {
       headers: {
         Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
         'Content-Type': 'application/x-www-form-urlencoded',
+        'Stripe-Version': STRIPE_VERSION,
       },
       body: params.toString(),
     });
@@ -108,8 +112,10 @@ export async function handleCheckout(request, env, { fetchImpl = fetch } = {}) {
   }
   let data;
   try { data = await res.json(); } catch { return json({ error: 'checkout failed' }, 502); }
-  if (!data || typeof data.url !== 'string' || !data.url) return json({ error: 'checkout failed' }, 502);
-  return json({ url: data.url });
+  if (!data || typeof data.client_secret !== 'string' || !data.client_secret || typeof data.id !== 'string' || !/^cs_(test|live)_[A-Za-z0-9]+$/.test(data.id)) {
+    return json({ error: 'checkout failed' }, 502);
+  }
+  return json({ clientSecret: data.client_secret, sessionId: data.id, publishableKey });
 }
 
 export async function onRequestPost({ request, env }) {

@@ -319,16 +319,21 @@ function paintAccount() {
   const paid = paidForThisStudio();
   if (email) {
     $('accountMsg').textContent = `Signed in as ${email}.`;
-    $('buyerEmail').hidden = true;
     $('signInRow').hidden = true;
   } else {
     $('accountMsg').textContent = '';
-    $('buyerEmail').hidden = false;
     $('signInRow').hidden = false;
   }
   const n = state.result && state.result.summary.members;
-  $('buyList').textContent = n ? `Unlock all ${n.toLocaleString('en-US')} links` : 'Unlock the rest';
-  $('buyRow').hidden = paid;
+  $('buyList').textContent = n ? `Unlock all ${n.toLocaleString('en-US')} links for ${CONFIG.price}` : `Unlock the rest for ${CONFIG.price}`;
+  const name = typedStudioName();
+  const year = studio().year;
+  $('buyFor').textContent = normalizeStudioName(name)
+    ? `This unlocks "${name}" for ${year}. Members see that name on their recaps, so check the spelling first.`
+    : 'Add your studio name in step 3 first.';
+  const done = paid || state.unlocked;
+  $('buyBox').hidden = done || !!checkout;
+  $('paidBox').hidden = done;
 }
 
 async function refreshAccount() {
@@ -350,51 +355,165 @@ function validBuyerEmail(email) {
   return email.length > 0 && email.length <= 200 && !/\s/.test(email) && email.split('@').length === 2 && email[0] !== '@' && !email.endsWith('@');
 }
 
+// ---------- Paying inside the page ----------
+// Stripe's card form opens in step 5 (embedded Checkout), so the owner never leaves this page and
+// their upload, columns and settings stay loaded. While it is open, /api/checkout-status is asked
+// every few seconds; once Stripe says the session is paid it returns the unlock code and the page
+// unlocks itself. The webhook emails the same code as a backup.
+const STRIPE_JS = 'https://js.stripe.com/endive/stripe.js'; // matches STRIPE_VERSION in server/stripe.js
+const POLL_MS = 4000;
+const POLL_LIMIT_MS = 45 * 60 * 1000;
+let checkout = null;
+let paySession = '';
+let pollTimer = null;
+let pollStarted = 0;
+let stripeJs = null;
+
+function loadStripeJs() {
+  if (window.Stripe) return Promise.resolve(window.Stripe);
+  if (!stripeJs) {
+    stripeJs = new Promise((resolve, reject) => {
+      const tag = document.createElement('script');
+      tag.src = STRIPE_JS;
+      tag.onload = () => (window.Stripe ? resolve(window.Stripe) : reject(new Error('no Stripe')));
+      tag.onerror = () => { stripeJs = null; tag.remove(); reject(new Error('Stripe.js did not load')); };
+      document.head.appendChild(tag);
+    });
+  }
+  return stripeJs;
+}
+
+// The code is made for the name and year on the checkout, so they can't change while the form is open.
+function lockStudio(on) {
+  $('sName').disabled = on;
+  $('sYear').disabled = on;
+}
+
+function stopPolling() {
+  clearTimeout(pollTimer);
+  pollTimer = null;
+}
+
+function closeCheckout() {
+  stopPolling();
+  if (checkout) { try { checkout.destroy(); } catch { /* already gone */ } }
+  checkout = null;
+  paySession = '';
+  $('payBox').hidden = true;
+  lockStudio(false);
+  paintAccount();
+}
+
+let statusBusy = false;
+async function checkPaid() {
+  const id = paySession;
+  if (!id || statusBusy) return false;
+  statusBusy = true;
+  try {
+    const res = await fetch('/api/checkout-status?session_id=' + encodeURIComponent(id), { cache: 'no-store' });
+    const data = await res.json().catch(() => ({}));
+    if (id !== paySession || !res.ok || data.paid !== true || typeof data.code !== 'string') return false;
+    stopPolling();
+    // The studio name was locked while paying, so it matches the name the code was made for.
+    if (normalizeStudioName(typedStudioName()) !== normalizeStudioName(data.studioName)) $('sName').value = data.studioName;
+    if (String(studio().year) !== String(data.year) && [...$('sYear').options].some((o) => o.value === String(data.year))) {
+      $('sYear').value = String(data.year);
+      doCompute();
+    }
+    $('code').value = data.code;
+    closeCheckout();
+    await checkUnlock();
+    const to = typeof data.email === 'string' && data.email ? ` to ${data.email}` : '';
+    setMsg('buyMsg', `Paid, thank you. Everything is unlocked, so download your links below. Your receipt and unlock code are on their way${to}, in case you come back later.`, 'ok');
+    $('dlLinks').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return true;
+  } catch {
+    return false;
+  } finally {
+    statusBusy = false;
+  }
+}
+
+function schedulePoll() {
+  stopPolling();
+  if (!paySession) return;
+  if (Date.now() - pollStarted > POLL_LIMIT_MS) {
+    setMsg('buyMsg', 'If you paid, your unlock code is in your email. Paste it under Already paid.', 'hint');
+    return;
+  }
+  pollTimer = setTimeout(async () => {
+    if (!(await checkPaid())) schedulePoll();
+  }, POLL_MS);
+}
+
 $('buyList').addEventListener('click', async () => {
-  if (!state.result) return;
+  if (!state.result || checkout) return;
   const name = typedStudioName();
   const year = studio().year;
-  const email = buyerEmail();
   if (!normalizeStudioName(name)) { setMsg('buyMsg', 'Add your studio name in step 3 first.', 'err'); return; }
   if (!year) { setMsg('buyMsg', 'Pick a year in step 3 first.', 'err'); return; }
-  if (!validBuyerEmail(email)) { setMsg('buyMsg', 'Add the email for the receipt and sign-in.', 'err'); return; }
+  const email = (state.account && state.account.email) || '';
   $('buyList').disabled = true;
-  setMsg('buyMsg', 'Opening checkout...');
+  lockStudio(true);
+  setMsg('buyMsg', 'Opening the payment form...');
   try {
     const res = await fetch('/api/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ studioName: name, year, email }),
+      body: JSON.stringify(email ? { studioName: name, year, email } : { studioName: name, year }),
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok || typeof data.url !== 'string' || !data.url.startsWith('https://')) {
-      setMsg('buyMsg', res.status === 500 ? "Checkout isn't set up on this site yet." : "Checkout didn't start. Try again.", 'err');
-      $('buyList').disabled = false;
+    if (!res.ok || typeof data.clientSecret !== 'string' || typeof data.sessionId !== 'string' || typeof data.publishableKey !== 'string') {
+      setMsg('buyMsg', res.status === 500 ? "Checkout isn't set up on this site yet." : "The payment form didn't open. Try again.", 'err');
+      lockStudio(false);
       return;
     }
-    location.href = data.url;
+    const Stripe = await loadStripeJs();
+    const stripe = Stripe(data.publishableKey);
+    const instance = await stripe.createEmbeddedCheckoutPage({
+      fetchClientSecret: async () => data.clientSecret,
+      onComplete: () => { checkPaid(); },
+    });
+    checkout = instance;
+    paySession = data.sessionId;
+    pollStarted = Date.now();
+    $('payBox').hidden = false;
+    paintAccount();
+    instance.mount('#checkout');
+    setMsg('buyMsg', '');
+    $('payBox').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    schedulePoll();
   } catch {
-    setMsg('buyMsg', "Checkout didn't start. Try again.", 'err');
+    setMsg('buyMsg', "The payment form didn't open. Check your connection and try again.", 'err');
+    if (!checkout) lockStudio(false);
+  } finally {
     $('buyList').disabled = false;
   }
 });
 
+$('payCancel').addEventListener('click', async () => {
+  // One last look first, so closing the form right after paying still unlocks.
+  if (await checkPaid()) return;
+  closeCheckout();
+  setMsg('buyMsg', 'Payment form closed. Your two samples are still here.', 'hint');
+});
+
 $('signInBtn').addEventListener('click', async () => {
   const email = buyerEmail();
-  if (!validBuyerEmail(email)) { setMsg('buyMsg', 'Add the email to send the sign-in link to.', 'err'); return; }
+  if (!validBuyerEmail(email)) { setMsg('unlockMsg', 'Add the email you paid with.', 'err'); return; }
   $('signInBtn').disabled = true;
-  setMsg('buyMsg', 'Sending a sign-in link...');
+  setMsg('unlockMsg', 'Sending a sign-in link...');
   try {
     const res = await fetch('/api/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email }),
     });
-    if (res.ok) setMsg('buyMsg', `Check ${email} for a sign-in link. It expires in 15 minutes.`, 'ok');
-    else if (res.status === 500) setMsg('buyMsg', "Sign-in isn't set up on this site yet.", 'err');
-    else setMsg('buyMsg', "The sign-in email didn't send. Try again.", 'err');
+    if (res.ok) setMsg('unlockMsg', `Check ${email} for a sign-in link. It expires in 15 minutes.`, 'ok');
+    else if (res.status === 500) setMsg('unlockMsg', "Sign-in isn't set up on this site yet.", 'err');
+    else setMsg('unlockMsg', "The sign-in email didn't send. Try again.", 'err');
   } catch {
-    setMsg('buyMsg', "The sign-in email didn't send. Try again.", 'err');
+    setMsg('unlockMsg', "The sign-in email didn't send. Try again.", 'err');
   }
   $('signInBtn').disabled = false;
 });
@@ -432,19 +551,7 @@ async function checkUnlock() {
 $('unlockBtn').addEventListener('click', checkUnlock);
 $('code').addEventListener('change', checkUnlock);
 
-const checkoutFlag = new URLSearchParams(location.search).get('checkout');
-if (checkoutFlag === 'cancel') setMsg('buyMsg', 'Checkout was canceled. Your two samples are still here.', 'hint');
-if (checkoutFlag === 'success') setMsg('buyMsg', 'Payment received. Sign in with the same email and the full list unlocks here.', 'ok');
-
-refreshAccount().then(() => {
-  if (checkoutFlag !== 'success' || !(state.account && state.account.email)) return;
-  let tries = 0;
-  const timer = setInterval(async () => {
-    tries += 1;
-    await refreshAccount();
-    if (paidForThisStudio() || tries >= 5) clearInterval(timer);
-  }, 2000);
-});
+refreshAccount();
 
 function download(blob, name) {
   const url = URL.createObjectURL(blob);

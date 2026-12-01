@@ -41,3 +41,7 @@ export async function verifyStripeSignature(body, header, secret, { toleranceSec
   const expected = await signPayload(secret, t, body);
   return v1.some((sig) => safeEqual(sig, expected));
 }
+
+// Every call to Stripe's API pins this version, so ui_mode and other field names don't change under us
+// when the account's default version moves. The Stripe.js script the owner tool loads matches it.
+export const STRIPE_VERSION = '2026-11-18.endive';
