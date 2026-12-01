@@ -77,13 +77,14 @@ input[type="range"] { padding: 0; }
 .tag { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
 .tag.r { background: #e3f4ea; color: #1a7f45; }
 .tag.w { background: #fdf0dc; color: #a5560b; }
+.tag.free { background: #e8eefc; color: #2747a5; }
 footer { color: var(--muted); font-size: 14px; margin-top: 64px; }
 .legal h2 { margin-top: 40px; }
 .legal h3 { margin-top: 24px; font-size: 18px; }
 .legal li { margin-bottom: 8px; }
 
 /* Guided steps: one step shows at a time */
-.wizard { list-style: none; margin: 0 0 20px; padding: 0; display: flex; gap: 6px; flex-wrap: wrap; }
+.wizard { list-style: none; margin: 0 0 20px; padding: 0; display: flex; gap: 6px; }
 .wizard li { flex: 1 1 0; min-width: 0; }
 .wizard button {
   width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 999px;
@@ -95,15 +96,20 @@ footer { color: var(--muted); font-size: 14px; margin-top: 64px; }
 .wizard button[aria-current="step"] { color: var(--ink); box-shadow: inset 0 0 0 2px var(--brand); }
 .wizard button[aria-current="step"] .num { background: var(--brand); color: var(--brand-ink); }
 .wizard button:disabled { opacity: 0.55; }
-.tool.solo { grid-template-columns: 1fr; max-width: 680px; }
-.step:focus, .step h2:focus { outline: none; }
+#flow.solo .wizard, #flow.solo .tool { max-width: 680px; margin-inline: auto; }
+#flow.solo .tool { grid-template-columns: 1fr; }
+.step h2:focus { outline: none; }
 .wiznav { display: flex; align-items: center; gap: 12px; }
 .wiznav #wizHint { flex: 1; text-align: right; }
+.threshold { background: #f7f8fa; border-radius: 10px; padding: 2px 14px 10px; margin-bottom: 12px; }
 details.more { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 12px; }
 details.more summary { cursor: pointer; }
-@media (max-width: 640px) {
+@media (max-width: 760px) {
   .wizard button { justify-content: center; padding: 6px; }
   .wizard button .lbl { display: none; }
-  .wizard button[aria-current="step"] .lbl { display: inline; }
-  .wizard li:has(button[aria-current="step"]) { flex: 3 1 0; }
+  .wizard li.cur { flex: 3 1 0; }
+  .wizard li.cur .lbl { display: inline; }
+  .wiznav { flex-wrap: wrap; }
+  .wiznav #wizHint { order: -1; flex-basis: 100%; text-align: left; }
+  .wiznav .nx { display: none; }
 }

@@ -22,49 +22,77 @@ document.querySelectorAll('[data-product-name]').forEach((e) => { e.textContent 
 // ---------- Guided steps ----------
 // One step shows at a time. A step is reachable once enable() opens it; Next goes to the following
 // step when that one is open, and Back always works, except while the payment form is open.
+// Each step gets a browser history entry, so the browser's back button moves between steps.
 const STEPS = [1, 2, 3, 4, 5];
 const STEP_NAMES = { 1: 'Upload', 2: 'Check the columns', 3: 'Make it yours', 4: 'Review who gets what', 5: 'Unlock and download' };
-const wiz = { current: 1, ready: false };
+// trail[i] is the step shown at this page's history entry i; load tells this page's entries from a reload's.
+const wiz = { current: 1, ready: false, i: 0, trail: [1], load: Math.random().toString(36).slice(2) };
 const stepOpen = (n) => n === 1 || $('step' + n).getAttribute('aria-disabled') !== 'true';
+const entry = (n) => ({ step: n, i: wiz.i, load: wiz.load });
 
 function paintWizard() {
   if (!wiz.ready) return;
   // If the step showing was closed (a new file, a broken column), fall back to the last open one before it.
+  const was = wiz.current;
   while (wiz.current > 1 && !stepOpen(wiz.current)) wiz.current -= 1;
   const cur = wiz.current;
+  if (cur !== was) {
+    wiz.trail[wiz.i] = cur;
+    history.replaceState(entry(cur), '', '#step' + cur);
+  }
   const locked = paying();
+  const lostFocus = $('step' + was).contains(document.activeElement);
   STEPS.forEach((n) => { $('step' + n).hidden = n !== cur; });
-  document.querySelectorAll('#wizard button').forEach((b) => {
-    const n = Number(b.dataset.step);
-    b.disabled = n !== cur && (!stepOpen(n) || locked);
-    b.classList.toggle('done', n < cur);
-    if (n === cur) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+  if (cur !== was && lostFocus) $('step' + cur).querySelector('h2').focus({ preventScroll: true });
+  document.querySelectorAll('#wizard button').forEach((btn) => {
+    const n = Number(btn.dataset.step);
+    btn.disabled = n !== cur && (!stepOpen(n) || locked);
+    btn.classList.toggle('done', n < cur);
+    btn.parentElement.classList.toggle('cur', n === cur);
+    if (n === cur) btn.setAttribute('aria-current', 'step'); else btn.removeAttribute('aria-current');
   });
   $('wizBack').hidden = cur === 1;
   $('wizBack').disabled = locked;
   const next = cur + 1;
-  $('wizNext').hidden = cur === 5;
+  // Step 1 moves on by itself once a file loads, so Next only shows there after that.
+  $('wizNext').hidden = cur === 5 || (cur === 1 && !stepOpen(2));
   $('wizNext').disabled = cur === 5 || !stepOpen(next);
-  $('wizNext').textContent = cur === 5 ? 'Next' : `Next: ${STEP_NAMES[next]}`;
-  $('wizHint').textContent = locked && cur === 5 ? 'Finish or close the payment form to go back.'
-    : cur === 1 && !stepOpen(2) ? 'Upload a file, or try the sample studio, to go on.'
-      : cur === 2 && !stepOpen(3) ? 'Fix the columns above to go on.' : '';
+  $('wizNext').firstChild.textContent = 'Next';
+  $('wizNext').querySelector('.nx').textContent = cur === 5 ? '' : `: ${STEP_NAMES[next]}`;
+  $('wizHint').textContent = locked && cur === 5
+    ? (pay.checkout || pay.opening ? 'Finish or close the payment form to go back.' : 'Checking your payment. This takes a moment.')
+    : cur === 2 && !stepOpen(3) ? 'Fix the problem above to go on.' : '';
   // The phone preview only has something to show from step 3 on.
   const solo = cur < 3;
   $('previewCol').hidden = solo;
-  $('tool').classList.toggle('solo', solo);
+  $('flow').classList.toggle('solo', solo);
 }
 
-function goStep(n, { push = true, focus = true } = {}) {
-  if (!STEPS.includes(n) || !stepOpen(n) || (paying() && n !== wiz.current)) return;
+function show(n, focus) {
   const changed = n !== wiz.current;
   wiz.current = n;
   paintWizard();
-  if (changed && push) history.pushState({ step: n }, '', '#step' + n);
   if (changed && focus) {
     $('wizard').scrollIntoView({ block: 'start' });
     $('step' + n).querySelector('h2').focus({ preventScroll: true });
   }
+}
+
+function goStep(n, { focus = true } = {}) {
+  if (!STEPS.includes(n) || !stepOpen(n) || (paying() && n !== wiz.current) || n === wiz.current) return;
+  if (n < wiz.current) {
+    // Going back: return to that step's own history entry if it has one, so browser back and forward stay in order.
+    const j = wiz.trail.lastIndexOf(n, wiz.i);
+    if (j >= 0 && j < wiz.i) { history.go(j - wiz.i); return; }
+    wiz.trail[wiz.i] = n;
+    history.replaceState(entry(n), '', '#step' + n);
+  } else {
+    wiz.i += 1;
+    wiz.trail.length = wiz.i;
+    wiz.trail.push(n);
+    history.pushState(entry(n), '', '#step' + n);
+  }
+  show(n, focus);
 }
 
 // Step 5 stays usable while a payment form is open in it, whatever happens to the steps above.
@@ -83,11 +111,22 @@ $('wizard').addEventListener('click', (e) => {
   if (b) goStep(Number(b.dataset.step));
 });
 // The browser's back button moves between steps instead of leaving the page and losing the upload.
-history.replaceState({ step: 1 }, '', location.pathname + location.search);
+history.replaceState(entry(1), '', location.pathname + location.search);
 window.addEventListener('popstate', (e) => {
-  const n = e.state && Number(e.state.step);
-  if (paying()) { history.pushState({ step: wiz.current }, '', '#step' + wiz.current); return; }
-  if (n) goStep(stepOpen(n) ? n : wiz.current, { push: false });
+  const st = e.state;
+  if (!st || st.load !== wiz.load) {
+    // An entry from before a reload: keep showing the current step.
+    history.replaceState(entry(wiz.current), '', '#step' + wiz.current);
+    return;
+  }
+  if (paying() && st.step !== wiz.current) { history.go(wiz.i - st.i); return; } // undo the move
+  wiz.i = st.i;
+  const n = Number(st.step);
+  if (stepOpen(n)) show(n, true);
+  else {
+    wiz.trail[wiz.i] = wiz.current;
+    history.replaceState(entry(wiz.current), '', '#step' + wiz.current);
+  }
 });
 wiz.ready = true;
 paintWizard();
@@ -149,6 +188,8 @@ $('demoBtn').addEventListener('click', async () => {
     $('sOffer').value = 'Bring a friend free to any class in January';
     $('sBook').value = 'https://example.com/book';
   }
+  // The sample fills fields under More options, so show them.
+  if ($('sHandle').value || $('sOffer').value) document.querySelector('details.more').open = true;
   recompute();
 });
 
@@ -236,7 +277,7 @@ function doCompute() {
   fillYears(visits, result.summary.year);
   const { summary } = result;
   if (!summary.members) {
-    setMsg('mapMsg', `No visits in ${summary.year} could be read. Check the date column and date order.`, 'err');
+    setMsg('mapMsg', `No past visits in ${summary.year} could be read. Pick another year, or check the date column and date order.`, 'err');
     ['step3', 'step4', 'step5'].forEach((s) => enable(s, false));
     return;
   }
@@ -304,6 +345,7 @@ function renderMembers() {
   const q = $('search').value.trim().toLowerCase();
   const body = $('members');
   body.textContent = '';
+  const free = new Set(pickSampleMembers(state.result.members).map((m) => m.key));
   const list = state.result.members.filter((m) => !q || `${m.firstName} ${m.lastName} ${m.email}`.toLowerCase().includes(q)).slice(0, 300);
   for (const m of list) {
     const tr = document.createElement('tr');
@@ -316,6 +358,11 @@ function renderMembers() {
     tag.className = 'tag ' + (m.kind === 'recap' ? 'r' : 'w');
     tag.textContent = m.kind === 'recap' ? 'Recap' : 'Welcome back';
     gets.appendChild(tag);
+    if (!state.unlocked && free.has(m.key)) {
+      const f = document.createElement('span');
+      f.className = 'tag free'; f.textContent = 'Free';
+      gets.append(' ', f);
+    }
     tr.append(name, visits, pm, gets);
     tr.addEventListener('click', () => { state.selected = m.key; renderMembers(); refreshPreview(); });
     body.appendChild(tr);
@@ -402,8 +449,13 @@ function paintAccount() {
   const year = studio().year;
   $('buyFor').textContent = normalizeStudioName(name)
     ? `This unlocks "${name}" for ${year}. Members see that name on their recaps, so check the spelling first.`
-    : 'Add your studio name in step 3 first.';
+    : 'Add your studio name first: go back to step 3, Make it yours.';
   const done = paid || state.unlocked;
+  // Before unlock, the main action is paying; the free links are a side option and the studio image waits.
+  const full = state.unlocked;
+  $('dlLinks').className = full ? '' : 'secondary';
+  $('dlLinks').textContent = full ? (n ? `Download all ${n.toLocaleString('en-US')} member links (CSV)` : 'Download member links (CSV)') : 'Download the 2 free links (CSV)';
+  $('dlStudio').hidden = !full;
   $('buyBox').hidden = done || paying() || !!pay.paid || !!pay.completed;
   $('paidBox').hidden = done;
 }
@@ -593,12 +645,13 @@ $('buyList').addEventListener('click', async () => {
   if (!state.result || paying() || pay.paid || pay.completed) return;
   const name = typedStudioName();
   const year = studio().year;
-  if (!normalizeStudioName(name)) { setMsg('buyMsg', 'Add your studio name in step 3 first.', 'err'); return; }
-  if (!year) { setMsg('buyMsg', 'Pick a year in step 3 first.', 'err'); return; }
+  if (!normalizeStudioName(name)) { setMsg('buyMsg', 'Add your studio name first: go back to step 3, Make it yours.', 'err'); return; }
+  if (!year) { setMsg('buyMsg', 'Pick a year in step 2 first.', 'err'); return; }
   const email = (state.account && state.account.email) || '';
   $('buyList').disabled = true;
   pay.opening = true;
   lockStudio(true);
+  paintWizard();
   setMsg('buyMsg', 'Opening the payment form...');
   try {
     const res = await fetch('/api/checkout', {
@@ -609,7 +662,7 @@ $('buyList').addEventListener('click', async () => {
     const data = await res.json().catch(() => ({}));
     if (!res.ok || typeof data.clientSecret !== 'string' || typeof data.sessionId !== 'string' || typeof data.publishableKey !== 'string') {
       setMsg('buyMsg', res.status === 500 ? "Checkout isn't set up on this site yet."
-        : res.status === 400 ? "That studio name or year can't be used for a code. Check them in step 3."
+        : res.status === 400 ? "That studio name or year can't be used for a code. Check the name in step 3 and the year in step 2."
           : "The payment form didn't open. Try again.", 'err');
       lockStudio(false);
       return;
@@ -648,6 +701,7 @@ $('buyList').addEventListener('click', async () => {
   } finally {
     pay.opening = false;
     $('buyList').disabled = false;
+    paintWizard();
   }
 });
 
@@ -703,7 +757,7 @@ async function checkUnlock() {
   } else if (!code) {
     msg = '';
   } else if (!normalizeStudioName(typedStudioName())) {
-    msg = 'Add your studio name in step 3 first.'; cls = 'err';
+    msg = 'Add your studio name first: go back to step 3, Make it yours.'; cls = 'err';
   } else if (!(await ed25519Supported())) {
     msg = 'This browser is too old to check unlock codes. Update it, or use a current Chrome, Safari, Edge or Firefox.'; cls = 'err';
   } else {
