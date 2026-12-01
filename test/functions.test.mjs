@@ -278,6 +278,11 @@ test('checkout: a bad email, a bad year, or a missing secret never calls Stripe'
   const noPrice = await handleCheckout(checkoutRequest(good), checkoutEnv({ STRIPE_PRICE_ID: undefined }), { fetchImpl });
   assert.equal(noPrice.status, 500);
   assert.deepEqual(await noPrice.json(), { error: 'not set up' });
+  // A live secret key with a test publishable key (or the other way round) can't load the form.
+  for (const extra of [{ STRIPE_PUBLISHABLE_KEY: 'pk_live_example' }, { STRIPE_SECRET_KEY: 'sk_live_example' }, { STRIPE_SECRET_KEY: 'whsec_example' }]) {
+    const mixed = await handleCheckout(checkoutRequest(good), checkoutEnv(extra), { fetchImpl });
+    assert.equal(mixed.status, 500);
+  }
   for (const pk of [undefined, '', 'sk_test_oops', 'pk_test_has space']) {
     const noPk = await handleCheckout(checkoutRequest(good), checkoutEnv({ STRIPE_PUBLISHABLE_KEY: pk }), { fetchImpl });
     assert.equal(noPk.status, 500);
@@ -374,7 +379,7 @@ test('checkout: opens an embedded session and returns its client secret, never t
 const SID = 'cs_test_a1B2c3D4e5F6g7';
 
 function statusEnv(extra = {}) {
-  return { STRIPE_SECRET_KEY: STRIPE_KEY, UNLOCK_PRIVATE_KEY: PEM, ...extra };
+  return { STRIPE_SECRET_KEY: STRIPE_KEY, STRIPE_PRICE_ID: PRICE, UNLOCK_PRIVATE_KEY: PEM, ALLOW_TEST_CODES: '1', ...extra };
 }
 
 function statusRequest(id = SID) {
@@ -383,7 +388,8 @@ function statusRequest(id = SID) {
 
 function stripeSession(over = {}) {
   return {
-    id: SID, status: 'complete', payment_status: 'paid',
+    id: SID, status: 'complete', payment_status: 'paid', mode: 'payment', livemode: false,
+    line_items: { data: [{ price: { id: PRICE }, quantity: 1 }] },
     customer_details: { email: 'owner@studio.example' },
     metadata: { studio_name: 'Juniper Yoga + Pilates', year: '2026', studio_key: normalizeStudioName('Juniper Yoga + Pilates') },
     ...over,
@@ -400,12 +406,12 @@ test('checkout status: a paid session returns a code that unlocks that studio an
   assert.equal(body.paid, true);
   assert.equal(body.studioName, 'Juniper Yoga + Pilates');
   assert.equal(body.year, 2026);
-  assert.equal(body.email, 'owner@studio.example');
+  assert.equal(body.email, undefined);
   assert.equal(await verifyUnlock(body.code, 'juniper yoga pilates', 2026, PUB), true);
   assert.equal(await verifyUnlock(body.code, 'Juniper Yoga + Pilates', 2025, PUB), false);
   // The same code the webhook emails.
   assert.equal(body.code, await makeUnlockCode(PEM, 'Juniper Yoga + Pilates', 2026));
-  assert.equal(captured.url, `https://api.stripe.com/v1/checkout/sessions/${SID}`);
+  assert.equal(captured.url, `https://api.stripe.com/v1/checkout/sessions/${SID}?expand[]=line_items`);
   assert.equal(captured.init.method, 'GET');
   assert.equal(captured.init.headers.Authorization, `Bearer ${STRIPE_KEY}`);
   assert.equal(captured.init.headers['Stripe-Version'], STRIPE_VERSION);
@@ -432,6 +438,18 @@ test('checkout status: unpaid, foreign or unknown sessions get no code', async (
     assert.equal(res.status, 404);
     assert.equal((await res.json()).code, undefined);
   }
+  // Paid sessions for another price, a different quantity or not a one-time payment get nothing either.
+  for (const over of [
+    { line_items: { data: [{ price: { id: 'price_other' }, quantity: 1 }] } },
+    { line_items: { data: [{ price: { id: PRICE }, quantity: 2 }] } },
+    { line_items: { data: [{ price: { id: PRICE }, quantity: 1 }, { price: { id: PRICE }, quantity: 1 }] } },
+    { line_items: undefined },
+    { mode: 'subscription' },
+  ]) {
+    const res = await handleCheckoutStatus(statusRequest(), statusEnv(), { fetchImpl: reply(stripeSession(over)) });
+    assert.equal(res.status, 404);
+    assert.equal((await res.json()).code, undefined);
+  }
   const missing = await handleCheckoutStatus(statusRequest(), statusEnv(), { fetchImpl: reply({ error: { message: 'No such checkout.session' } }, 404) });
   assert.equal(missing.status, 404);
   const swapped = await handleCheckoutStatus(statusRequest(), statusEnv(), { fetchImpl: reply(stripeSession({ id: 'cs_test_someoneElse123' })) });
@@ -447,7 +465,7 @@ test('checkout status: bad ids and missing secrets never call Stripe', async () 
     const res = await handleCheckoutStatus(statusRequest(id), statusEnv(), { fetchImpl });
     assert.equal(res.status, 400);
   }
-  for (const extra of [{ STRIPE_SECRET_KEY: '' }, { UNLOCK_PRIVATE_KEY: undefined }]) {
+  for (const extra of [{ STRIPE_SECRET_KEY: '' }, { UNLOCK_PRIVATE_KEY: undefined }, { STRIPE_PRICE_ID: '' }]) {
     const res = await handleCheckoutStatus(statusRequest(), statusEnv(extra), { fetchImpl });
     assert.equal(res.status, 500);
     assert.deepEqual(await res.json(), { error: 'not set up' });
@@ -542,4 +560,25 @@ test('webhook: metadata studio name, year and key win over payment-link fields',
   assert.match(second.sent[0].body.text, /for Only Meta \(2100\)/);
   assert.equal(db.rows[1].studio_key, 'onlymeta');
   assert.equal(db.rows[1].year, 2100);
+});
+
+test('checkout status and webhook: test-mode payments give no code unless ALLOW_TEST_CODES is 1', async () => {
+  const reply = (session) => async () => new Response(JSON.stringify(session), { status: 200 });
+  for (const allow of [undefined, '', '0', 'true']) {
+    const res = await handleCheckoutStatus(statusRequest(), statusEnv({ ALLOW_TEST_CODES: allow }), { fetchImpl: reply(stripeSession()) });
+    assert.equal(res.status, 403);
+    assert.equal((await res.json()).code, undefined);
+  }
+  const live = await handleCheckoutStatus(statusRequest(), statusEnv({ ALLOW_TEST_CODES: undefined }), { fetchImpl: reply(stripeSession({ livemode: true })) });
+  assert.equal((await live.json()).paid, true);
+});
+
+test('webhook: a test-mode payment emails no code unless ALLOW_TEST_CODES is 1', async () => {
+  const { fetchImpl, sent } = mailer();
+  const off = await handleStripeWebhook(await signedRequest(paid(session({ livemode: false }))), env(), { fetchImpl, now: NOW });
+  assert.equal(off.status, 200);
+  assert.deepEqual(await off.json(), { ignored: 'test mode' });
+  assert.equal(sent.length, 0);
+  await handleStripeWebhook(await signedRequest(paid(session({ livemode: false }))), env({ ALLOW_TEST_CODES: '1' }), { fetchImpl, now: NOW });
+  assert.ok(sent.length >= 1);
 });

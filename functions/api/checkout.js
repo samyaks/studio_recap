@@ -8,20 +8,16 @@
 // STRIPE_PUBLISHABLE_KEY  publishable key (pk_test_... or pk_live_...), sent to the browser to show the card form
 // STRIPE_PRICE_ID         price_... for the $149 one-time price
 import { normalizeStudioName } from '../../public/js/lib/unlock.js';
+import { cleanName, MAX_NAME } from '../../server/studio-name.js';
 import { STRIPE_VERSION } from '../../server/stripe.js';
 
 const MAX_BODY = 8192; // 8kb
-const MAX_NAME = 120;
 const MAX_EMAIL = 200;
 
 function json(obj, status = 200) {
   return new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
-// Same characters the webhook strips: the name is stored on the Checkout Session and later emailed.
-function cleanName(v) {
-  return String(v || '').replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]+/g, ' ').replace(/\s+/g, ' ').trim();
-}
 
 // Reads at most `max` bytes, so a huge body is refused without being read whole.
 async function readCapped(request, max) {
@@ -71,7 +67,10 @@ export async function handleCheckout(request, env, { fetchImpl = fetch } = {}) {
   if (email && !validEmail(email)) return json({ error: 'bad email' }, 400);
   // Checked after the body is valid. The secret key is never sent anywhere but Stripe's Authorization header.
   const publishableKey = typeof env.STRIPE_PUBLISHABLE_KEY === 'string' ? env.STRIPE_PUBLISHABLE_KEY.trim() : '';
-  if (!env.STRIPE_SECRET_KEY || !env.STRIPE_PRICE_ID || !/^pk_(test|live)_[A-Za-z0-9]+$/.test(publishableKey)) {
+  const pkMode = (/^pk_(test|live)_[A-Za-z0-9]+$/.exec(publishableKey) || [])[1];
+  const skMode = (/^(?:sk|rk)_(test|live)_/.exec(String(env.STRIPE_SECRET_KEY || '').trim()) || [])[1];
+  // Both keys must be from the same mode, or Stripe's form can't load the session.
+  if (!skMode || !env.STRIPE_PRICE_ID || !pkMode || pkMode !== skMode) {
     return json({ error: 'not set up' }, 500);
   }
 

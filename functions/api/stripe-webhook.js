@@ -18,6 +18,7 @@
 //                          when it carries metadata studio_name, year and studio_key.
 // Checkout Sessions from /api/checkout store metadata studio_name, year and studio_key.
 // An old payment link still works: custom fields "studioname" and "recapyear" are the fallback.
+import { cleanName, MAX_NAME, testCodesAllowed } from '../../server/studio-name.js';
 import { verifyStripeSignature } from '../../server/stripe.js';
 import { makeUnlockCode } from '../../server/sign-code.js';
 import { sendMail } from '../../server/mail.js';
@@ -26,7 +27,6 @@ import { normalizeStudioName } from '../../public/js/lib/unlock.js';
 const HANDLED = new Set(['checkout.session.completed', 'checkout.session.async_payment_succeeded']);
 // 'no_payment_required' is a checkout made free by a 100% promo code.
 const PAID = new Set(['paid', 'no_payment_required']);
-const MAX_NAME = 120;
 
 function findField(session, key) {
   return (session.custom_fields || []).find((x) => x && x.key === key) || null;
@@ -39,10 +39,6 @@ function field(session, key) {
   return String(v || '').trim();
 }
 
-// Control characters out, runs of spaces collapsed: the name goes into an email.
-function cleanName(v) {
-  return String(v || '').replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]+/g, ' ').replace(/\s+/g, ' ').trim();
-}
 
 function yearIn(v) {
   const m = String(v || '').match(/\b(20\d\d)\b/);
@@ -121,6 +117,7 @@ export async function handleStripeWebhook(request, env, { fetchImpl = fetch, now
   if (!HANDLED.has(event.type)) return json({ ignored: event.type });
   const session = (event.data && event.data.object) || {};
   if (!PAID.has(session.payment_status)) return json({ ignored: 'not paid yet' });
+  if (session.livemode === false && !testCodesAllowed(env)) return json({ ignored: 'test mode' });
   // Sessions started by /api/checkout have no payment link. They are identified by metadata instead.
   const fromCheckout = metaString(session, 'studio_name').trim() && metaString(session, 'year').trim() && metaString(session, 'studio_key').trim();
   if (env.PAYMENT_LINK_ID && session.payment_link !== env.PAYMENT_LINK_ID && !fromCheckout) {
