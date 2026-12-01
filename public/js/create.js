@@ -68,6 +68,7 @@ function paintWizard() {
   // The phone preview only has something to show from step 3 on.
   const solo = cur < 3;
   $('previewCol').hidden = solo;
+  $('wizPeek').hidden = solo;
   $('flow').classList.toggle('solo', solo);
 }
 
@@ -107,6 +108,7 @@ function enable(id, on) {
 ['step2', 'step3', 'step4', 'step5'].forEach((id) => enable(id, false));
 function setMsg(id, text, cls = '') { const e = $(id); e.textContent = text; e.className = cls; }
 
+$('wizPeek').addEventListener('click', () => $('previewCol').scrollIntoView({ behavior: 'smooth', block: 'start' }));
 $('wizBack').addEventListener('click', () => goStep(wiz.current - 1));
 $('wizNext').addEventListener('click', () => goStep(wiz.current + 1));
 $('wizard').addEventListener('click', (e) => {
@@ -114,6 +116,8 @@ $('wizard').addEventListener('click', (e) => {
   if (b) goStep(Number(b.dataset.step));
 });
 // The browser's back button moves between steps instead of leaving the page and losing the upload.
+// Each step opens at the top, so the browser shouldn't restore an old scroll position over it.
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 history.replaceState(entry(1), '', location.pathname + location.search);
 window.addEventListener('popstate', (e) => {
   const st = e.state;

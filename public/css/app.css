@@ -100,6 +100,8 @@ label.check .hint { display: block; margin: 2px 0 0; }
 .wiznav #wizHint { flex: 1; text-align: right; }
 .wiznav #wizNext { margin-left: auto; }
 .wiznav #wizHint:empty { display: none; }
+button.link { background: none; padding: 8px 4px; color: var(--brand); text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
+.wiznav .peek { display: none; }
 .wiznav #wizNext::after { content: "\2192"; margin-left: 8px; }
 
 /* Step 1 */
@@ -192,6 +194,9 @@ tr.pick:hover, tr.pick.on { background: #f0f5f2; }
   .tool { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .preview { position: static; }
   .preview .phone { height: 560px; min-height: 0; }
+  .preview { scroll-margin-top: 12px; }
+  .wiznav .peek:not([hidden]) { display: inline-block; margin-left: auto; }
+  .wiznav .peek:not([hidden]) + #wizNext { margin-left: 0; }
 }
 @media (max-width: 600px) {
   .wrap { padding: 16px 12px 40px; }
