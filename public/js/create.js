@@ -49,6 +49,7 @@ function paintWizard() {
     btn.disabled = n !== cur && (!stepOpen(n) || locked);
     btn.classList.toggle('done', n < cur);
     btn.parentElement.classList.toggle('cur', n === cur);
+    btn.parentElement.classList.toggle('done-line', n <= cur);
     if (n === cur) btn.setAttribute('aria-current', 'step'); else btn.removeAttribute('aria-current');
   });
   $('wizBack').hidden = cur === 1;
@@ -62,6 +63,8 @@ function paintWizard() {
   $('wizHint').textContent = locked && cur === 5
     ? (pay.checkout || pay.opening ? 'Finish or close the payment form to go back.' : 'Checking your payment. This takes a moment.')
     : cur === 2 && !stepOpen(3) ? 'Fix the problem above to go on.' : '';
+  // On step 1 before a file loads there is nothing to go back or on to, so the bar stays out of the way.
+  $('wizNav').hidden = $('wizBack').hidden && $('wizNext').hidden && !$('wizHint').textContent;
   // The phone preview only has something to show from step 3 on.
   const solo = cur < 3;
   $('previewCol').hidden = solo;
@@ -194,18 +197,23 @@ $('demoBtn').addEventListener('click', async () => {
 });
 
 // ---------- Step 2: mapping ----------
+// The fields that decide who a visit belongs to and when come first; the rest only add detail.
+const MAP_MAIN = ['date', 'memberId', 'fullName', 'firstName', 'lastName', 'email'];
 function renderMapping() {
-  const box = $('mapping');
-  box.textContent = '';
+  const main = $('mapping');
+  const more = $('mappingMore');
+  main.textContent = '';
+  more.textContent = '';
   for (const f of FIELDS) {
-    const wrap = document.createElement('div');
+    const row = document.createElement('div');
+    row.className = 'maprow';
     const label = document.createElement('label');
     label.textContent = f.label + (f.required ? ' *' : '');
     label.htmlFor = 'map_' + f.key;
     const sel = document.createElement('select');
     sel.id = 'map_' + f.key;
     const none = document.createElement('option');
-    none.value = ''; none.textContent = '(none)';
+    none.value = ''; none.textContent = 'Not in my file';
     sel.appendChild(none);
     state.header.forEach((h, i) => {
       const o = document.createElement('option');
@@ -215,14 +223,24 @@ function renderMapping() {
       sel.appendChild(o);
     });
     sel.value = state.mapping[f.key] != null ? String(state.mapping[f.key]) : '';
+    const paint = () => row.classList.toggle('unset', sel.value === '');
+    paint();
     sel.addEventListener('change', () => {
       if (sel.value === '') delete state.mapping[f.key];
       else state.mapping[f.key] = Number(sel.value);
+      paint();
+      countMore();
       recompute();
     });
-    wrap.append(label, sel);
-    box.appendChild(wrap);
+    row.append(label, sel);
+    if (MAP_MAIN.includes(f.key)) main.appendChild(row);
+    else more.appendChild(row);
   }
+  countMore();
+}
+function countMore() {
+  const sels = [...$('mappingMore').querySelectorAll('select')];
+  $('mapMoreCount').textContent = `${sels.filter((x) => x.value !== '').length} of ${sels.length} found`;
 }
 $('dateOrder').addEventListener('change', () => recompute());
 
