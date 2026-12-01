@@ -86,13 +86,14 @@
         <div class="step" id="step4" aria-disabled="true" hidden>
           <p class="eyebrow">Step 4 of 5</p>
           <h2 tabindex="-1">Review who gets what</h2>
+          <p class="lead">Regulars get their year in numbers. Members who barely came get a warm welcome-back note instead.</p>
           <div class="split" id="split"></div>
           <div class="threshold">
             <label for="sMin">Recap goes to members averaging at least <b id="sMinVal">2</b> visits a month</label>
             <input type="range" id="sMin" min="0" max="8" step="0.5" value="2">
             <p class="hint">Members below this get a short welcome-back note with no numbers. Class-pack and drop-in customers always get the recap.</p>
           </div>
-          <p class="hint">Click a member to see their recap on the phone. The two marked Free are yours to send now; the rest unlock in step 5.</p>
+          <p class="hint">Pick a member to see their recap in the preview. The two marked Free are yours to send now; the rest unlock in step 5.</p>
           <input id="search" type="search" placeholder="Search by name or email">
           <div class="scroll"><table><thead><tr><th>Name</th><th>Visits</th><th>A month</th><th>Gets</th></tr></thead><tbody id="members"></tbody></table></div>
           <p id="problems" class="hint"></p>
@@ -114,7 +115,7 @@
             <p class="row" style="margin-top:8px"><button type="button" class="secondary" id="payCancel">Close the payment form</button></p>
           </div>
           <p id="buyMsg"></p>
-          <p id="unlockMsg"></p>
+          <p id="unlockMsg" role="status"></p>
           <div class="row">
             <button type="button" id="dlLinks">Download member links (CSV)</button>
             <button type="button" class="secondary" id="dlStudio">Download studio image</button>
@@ -126,6 +127,7 @@
               <input id="buyerEmail" type="email" autocomplete="email" placeholder="Email you paid with" style="flex:1">
               <button type="button" class="secondary" id="signInBtn">Email me a sign-in link</button>
             </div>
+            <p id="paidMsg" role="status"></p>
             <label for="code">Unlock code</label>
             <div class="row" style="margin-top:0"><input id="code" placeholder="Paste the code from your receipt email" style="flex:1"><button type="button" id="unlockBtn">Unlock</button></div>
           </details>
@@ -153,6 +155,7 @@
         <p class="eyebrow center">Live preview</p>
         <div class="phone"><iframe id="preview" title="Member recap preview" src="about:blank"></iframe></div>
         <p class="hint center" id="previewName"></p>
+        <p class="center back-edit"><button type="button" class="link" id="backEdit">Back to editing</button></p>
       </aside>
     </div>
     </main>

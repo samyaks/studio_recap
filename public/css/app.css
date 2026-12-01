@@ -79,6 +79,9 @@ label.check .hint { display: block; margin: 2px 0 0; }
 .tool { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 40px; align-items: start; }
 #flow.solo .tool { max-width: 640px; margin-inline: auto; }
 #flow.solo .tool { grid-template-columns: minmax(0, 1fr); }
+#flow.solo + footer { text-align: center; }
+/* With the preview showing, the step dots sit over the step card, not over the whole page. */
+@media (min-width: 861px) { #flow:not(.solo) .stepper { max-width: none; margin: 0 360px 28px 0; } }
 .stepper { max-width: 640px; margin: 0 auto 28px; }
 
 /* The step card, with its Back and Next bar pinned to the bottom of the screen */
@@ -102,7 +105,7 @@ label.check .hint { display: block; margin: 2px 0 0; }
 .wiznav #wizHint:empty { display: none; }
 button.link { background: none; padding: 8px 4px; color: var(--brand); text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
 .wiznav .peek { display: none; }
-.wiznav #wizNext::after { content: "\2192"; margin-left: 8px; }
+.wiznav #wizNext::after { content: "\2192"; content: "\2192" / ""; margin-left: 8px; }
 
 /* Step 1 */
 .drop {
@@ -144,28 +147,31 @@ details.more > summary .hint { font-size: 13px; }
 #step2 details.more .maplist { border-top: 0; }
 
 /* Step 4 */
-.split { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 4px 0 16px; }
+.split { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin: 4px 0 16px; }
 .chip { display: grid; gap: 2px; background: #f5f6f8; border-radius: 12px; padding: 14px 16px; font-size: 13px; color: var(--muted); }
+.chip small { font-size: 12px; }
 .chip b { font-size: 26px; line-height: 1.1; color: var(--ink); letter-spacing: -0.01em; }
 .threshold { background: #f5f6f8; border-radius: 12px; padding: 4px 16px 12px; margin-bottom: 16px; }
 .threshold .hint { margin: 4px 0 0; }
 #search { margin: 12px 0 10px; }
-.scroll { max-height: 340px; overflow: auto; border: 1px solid var(--line); border-radius: 12px; }
+.scroll { max-height: 340px; overflow: auto; scrollbar-width: thin; border: 1px solid var(--line); border-radius: 12px; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 thead th { white-space: nowrap; position: sticky; top: 0; background: #fafbfc; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); z-index: 1; }
 tbody tr:last-child td { border-bottom: 0; }
+td.n, th:nth-child(2), th:nth-child(3) { text-align: right; font-variant-numeric: tabular-nums; }
 tr.pick { cursor: pointer; }
 tr.pick:hover, tr.pick.on { background: #f0f5f2; }
 
 /* Step 5 */
 .buybox { background: #f5f6f8; border-radius: 12px; padding: 4px 16px 16px; }
-#accountMsg:empty, #buyMsg:empty, #unlockMsg:empty, #buyFor:empty { display: none; }
+#accountMsg:empty, #buyMsg:empty, #unlockMsg:empty, #buyFor:empty, #paidMsg:empty { display: none; }
 
 /* Phone preview */
 .preview { position: sticky; top: 24px; }
 .preview .phone { width: 290px; height: min(600px, calc(100vh - 110px)); min-height: 480px; }
 .preview #previewName { margin-top: 12px; }
+.preview .eyebrow, .preview .back-edit { display: none; }
 
 /* Stepper: dots joined by a line */
 .wizard { list-style: none; margin: 0; padding: 0; display: flex; }
@@ -188,13 +194,17 @@ tr.pick:hover, tr.pick.on { background: #f0f5f2; }
 .wizard button[aria-current="step"] .dot { background: var(--brand); color: var(--brand-ink); box-shadow: 0 0 0 4px #dbe7e1; }
 .wizard button:not(:disabled):not([aria-current]):hover .dot { box-shadow: inset 0 0 0 2px var(--brand); }
 .wizard button.done:not(:disabled):hover .dot { box-shadow: 0 0 0 4px #dbe7e1; }
-.wizard button:disabled { opacity: 1; cursor: default; }
+.wizard button:disabled { cursor: default; }
+.wizard button:disabled:not(.done):not(.seen):not([aria-current]) { opacity: .55; }
+.wizard button.seen { color: var(--ink); }
+.wizard button.seen .dot { box-shadow: inset 0 0 0 2px var(--brand); color: var(--brand); }
 
 @media (max-width: 860px) {
   .tool { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .preview { position: static; }
   .preview .phone { height: 560px; min-height: 0; }
   .preview { scroll-margin-top: 12px; }
+  .preview .eyebrow, .preview .back-edit { display: block; }
   .wiznav .peek:not([hidden]) { display: inline-block; margin-left: auto; }
   .wiznav .peek:not([hidden]) + #wizNext { margin-left: 0; }
 }
@@ -216,7 +226,7 @@ tr.pick:hover, tr.pick.on { background: #f0f5f2; }
   .grid2.tight { grid-template-columns: 1fr; }
   .grid2.tight > div + div label { margin-top: 14px; }
   .maprow { grid-template-columns: 1fr; gap: 6px; padding: 10px 0; }
-  .split { grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .split { gap: 8px; }
   .chip { padding: 10px; font-size: 12px; }
   .chip b { font-size: 20px; }
   th, td { padding: 8px; }

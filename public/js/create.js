@@ -26,7 +26,7 @@ document.querySelectorAll('[data-product-name]').forEach((e) => { e.textContent 
 const STEPS = [1, 2, 3, 4, 5];
 const STEP_NAMES = { 1: 'Upload', 2: 'Check the columns', 3: 'Make it yours', 4: 'Review who gets what', 5: 'Unlock and download' };
 // trail[i] is the step shown at this page's history entry i; load tells this page's entries from a reload's.
-const wiz = { current: 1, ready: false, i: 0, trail: [1], load: Math.random().toString(36).slice(2) };
+const wiz = { current: 1, furthest: 1, ready: false, i: 0, trail: [1], load: Math.random().toString(36).slice(2) };
 const stepOpen = (n) => n === 1 || $('step' + n).getAttribute('aria-disabled') !== 'true';
 const entry = (n) => ({ step: n, i: wiz.i, load: wiz.load });
 
@@ -36,6 +36,8 @@ function paintWizard() {
   const was = wiz.current;
   while (wiz.current > 1 && !stepOpen(wiz.current)) wiz.current -= 1;
   const cur = wiz.current;
+  wiz.furthest = Math.max(wiz.furthest, cur);
+  while (wiz.furthest > cur && !stepOpen(wiz.furthest)) wiz.furthest -= 1;
   if (cur !== was) {
     wiz.trail[wiz.i] = cur;
     history.replaceState(entry(cur), '', '#step' + cur);
@@ -47,9 +49,12 @@ function paintWizard() {
   document.querySelectorAll('#wizard button').forEach((btn) => {
     const n = Number(btn.dataset.step);
     btn.disabled = n !== cur && (!stepOpen(n) || locked);
-    btn.classList.toggle('done', n < cur);
+    // Steps behind the furthest one reached keep their check mark, even after jumping back.
+    const reach = Math.max(cur, wiz.furthest);
+    btn.classList.toggle('done', n !== cur && n < reach && stepOpen(n));
+    btn.classList.toggle('seen', n !== cur && n === reach && stepOpen(n));
     btn.parentElement.classList.toggle('cur', n === cur);
-    btn.parentElement.classList.toggle('done-line', n <= cur);
+    btn.parentElement.classList.toggle('done-line', n <= reach && stepOpen(n));
     if (n === cur) btn.setAttribute('aria-current', 'step'); else btn.removeAttribute('aria-current');
   });
   $('wizBack').hidden = cur === 1;
@@ -108,7 +113,14 @@ function enable(id, on) {
 ['step2', 'step3', 'step4', 'step5'].forEach((id) => enable(id, false));
 function setMsg(id, text, cls = '') { const e = $(id); e.textContent = text; e.className = cls; }
 
-$('wizPeek').addEventListener('click', () => $('previewCol').scrollIntoView({ behavior: 'smooth', block: 'start' }));
+$('wizPeek').addEventListener('click', () => {
+  $('previewCol').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $('backEdit').focus({ preventScroll: true });
+});
+$('backEdit').addEventListener('click', () => {
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  $('step' + wiz.current).querySelector('h2').focus({ preventScroll: true });
+});
 $('wizBack').addEventListener('click', () => goStep(wiz.current - 1));
 $('wizNext').addEventListener('click', () => goStep(wiz.current + 1));
 $('wizard').addEventListener('click', (e) => {
@@ -158,6 +170,7 @@ function loadText(text, name) {
   const dateCol = state.mapping.date;
   if (dateCol != null) $('dateOrder').value = guessDayFirst(state.rows.map((r) => r[dateCol])) ? 'dm' : 'md';
   setMsg('mapMsg', '');
+  $('drop').querySelector('strong').textContent = 'Drop a different CSV here';
   renderMapping();
   enable('step2', true);
   recompute();
@@ -214,7 +227,7 @@ function renderMapping() {
     const row = document.createElement('div');
     row.className = 'maprow';
     const label = document.createElement('label');
-    label.textContent = f.label + (f.required ? ' *' : '');
+    label.textContent = f.label + (f.required ? ' (required)' : '');
     label.htmlFor = 'map_' + f.key;
     const sel = document.createElement('select');
     sel.id = 'map_' + f.key;
@@ -225,7 +238,8 @@ function renderMapping() {
       const o = document.createElement('option');
       o.value = String(i);
       const sample = (state.rows.find((r) => r[i]) || [])[i] || '';
-      o.textContent = `${h || 'Column ' + (i + 1)}${sample ? ' (e.g. ' + sample.slice(0, 24) + ')' : ''}`;
+      const short = sample.length > 24 ? sample.slice(0, 23) + '…' : sample;
+      o.textContent = `${h || 'Column ' + (i + 1)}${short ? ' (e.g. ' + short + ')' : ''}`;
       sel.appendChild(o);
     });
     sel.value = state.mapping[f.key] != null ? String(state.mapping[f.key]) : '';
@@ -341,12 +355,13 @@ function fillYears(visits, current) {
   sel.value = String(current);
 }
 
-function chip(label, n) {
+function chip(label, n, note) {
   const c = document.createElement('span');
   c.className = 'chip';
   const b = document.createElement('b');
   b.textContent = n.toLocaleString('en-US');
-  c.append(b, ' ' + label);
+  c.append(b, label);
+  if (note) { const i = document.createElement('small'); i.textContent = note; c.append(i); }
   return c;
 }
 
@@ -354,7 +369,10 @@ function renderSplit() {
   const s = state.result.summary;
   const box = $('split');
   box.textContent = '';
-  box.append(chip('get a recap', s.recaps), chip('get the welcome-back note', s.welcomes), chip('on packs or drop-ins (always a recap)', s.packs));
+  box.append(
+    chip('get a recap', s.recaps, s.packs ? `including ${s.packs.toLocaleString('en-US')} on packs or drop-ins` : ''),
+    chip('get a welcome-back note', s.welcomes),
+  );
   const p = s.problems;
   const bits = [];
   if (p.skippedStatus) bits.push(`${p.skippedStatus.toLocaleString('en-US')} cancellations or no-shows left out`);
@@ -370,13 +388,16 @@ function renderMembers() {
   const body = $('members');
   body.textContent = '';
   const free = new Set(pickSampleMembers(state.result.members).map((m) => m.key));
-  const list = state.result.members.filter((m) => !q || `${m.firstName} ${m.lastName} ${m.email}`.toLowerCase().includes(q)).slice(0, 300);
+  const match = state.result.members.filter((m) => !q || `${m.firstName} ${m.lastName} ${m.email}`.toLowerCase().includes(q));
+  // While locked, the two free members go first so they're easy to find.
+  const first = state.unlocked ? [] : match.filter((m) => free.has(m.key));
+  const list = [...first, ...match.filter((m) => !first.includes(m))].slice(0, 300);
   for (const m of list) {
     const tr = document.createElement('tr');
     tr.className = 'pick' + (m.key === state.selected ? ' on' : '');
     const name = document.createElement('td'); name.textContent = `${m.firstName} ${m.lastName}`.trim() || m.email;
-    const visits = document.createElement('td'); visits.textContent = String(m.total);
-    const pm = document.createElement('td'); pm.textContent = m.perMonth.toFixed(1);
+    const visits = document.createElement('td'); visits.className = 'n'; visits.textContent = String(m.total);
+    const pm = document.createElement('td'); pm.className = 'n'; pm.textContent = m.perMonth.toFixed(1);
     const gets = document.createElement('td');
     const tag = document.createElement('span');
     tag.className = 'tag ' + (m.kind === 'recap' ? 'r' : 'w');
@@ -403,9 +424,16 @@ function linkOptions() {
   return { preview: false, short: $('sShort').checked, unlockCode: CONFIG.signedLinks ? state.unlockCode : '' };
 }
 
-function lockedLine(member) {
-  const who = member ? (`${member.firstName} ${member.lastName}`.trim() || member.email) : '';
-  return who ? `${who}'s recap is part of the full list.` : 'This recap is part of the full list.';
+const nameOf = (m) => (m ? (`${m.firstName} ${m.lastName}`.trim() || m.email) : '');
+// The caption under the phone: whose recap is showing, and why it isn't the one picked when that one is locked.
+function lockedLine(member, shown) {
+  const who = nameOf(member);
+  const sample = shown ? `Showing ${shown.firstName || nameOf(shown)}, a free sample. ` : '';
+  return sample + (who ? `${who}'s recap unlocks in step 5.` : 'The rest unlock in step 5.');
+}
+function shownLine(m, open) {
+  const what = m.kind === 'recap' ? 'recap' : 'welcome-back note';
+  return `${m.firstName || nameOf(m)}'s ${what}${open && !state.unlocked ? ' (free)' : ''}`;
 }
 
 let previewTimer = null;
@@ -432,7 +460,7 @@ function refreshPreview() {
     // link would reload the phone even when the sample on screen is unchanged.
     const stamp = studioStamp();
     if (!open && state.shown === m.key && shownStamp === stamp) {
-      $('previewName').textContent = lockedLine(selected);
+      $('previewName').textContent = selected ? lockedLine(selected, m) : shownLine(m, true);
       return;
     }
     const src = linkBase() + '#' + await encodePayload(memberPayload(m, studio(), linkOptions()));
@@ -440,9 +468,7 @@ function refreshPreview() {
     state.shown = m.key;
     shownStamp = stamp;
     if (shownSrc !== src) { shownSrc = src; $('preview').src = src; }
-    $('previewName').textContent = open
-      ? `${m.firstName || m.email}: ${m.kind === 'recap' ? 'recap' : 'welcome-back note'}`
-      : lockedLine(selected);
+    $('previewName').textContent = open || !selected ? shownLine(m, true) : lockedLine(selected, m);
   }, 150);
 }
 
@@ -749,20 +775,20 @@ $('payCancel').addEventListener('click', async () => {
 
 $('signInBtn').addEventListener('click', async () => {
   const email = buyerEmail();
-  if (!validBuyerEmail(email)) { setMsg('unlockMsg', 'Add the email you paid with.', 'err'); return; }
+  if (!validBuyerEmail(email)) { setMsg('paidMsg', 'Add the email you paid with.', 'err'); return; }
   $('signInBtn').disabled = true;
-  setMsg('unlockMsg', 'Sending a sign-in link...');
+  setMsg('paidMsg', 'Sending a sign-in link...');
   try {
     const res = await fetch('/api/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email }),
     });
-    if (res.ok) setMsg('unlockMsg', `Check ${email} for a sign-in link. It expires in 15 minutes.`, 'ok');
-    else if (res.status === 500) setMsg('unlockMsg', "Sign-in isn't set up on this site yet.", 'err');
-    else setMsg('unlockMsg', "The sign-in email didn't send. Try again.", 'err');
+    if (res.ok) setMsg('paidMsg', `Check ${email} for a sign-in link. It expires in 15 minutes.`, 'ok');
+    else if (res.status === 500) setMsg('paidMsg', "Sign-in isn't set up on this site yet.", 'err');
+    else setMsg('paidMsg', "The sign-in email didn't send. Try again.", 'err');
   } catch {
-    setMsg('unlockMsg', "The sign-in email didn't send. Try again.", 'err');
+    setMsg('paidMsg', "The sign-in email didn't send. Try again.", 'err');
   }
   $('signInBtn').disabled = false;
 });
