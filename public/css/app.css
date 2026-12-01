@@ -126,6 +126,10 @@ h3.group { font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transf
 .maprow select { padding: 8px 10px; }
 .maprow.unset select { color: var(--muted); background: #fafafa; }
 #mapMsg:empty { display: none; }
+#mapMsg { margin: -4px 0 20px; padding: 10px 14px; border-radius: 10px; font-size: 14px; }
+#mapMsg.ok { background: #e9f6ee; }
+#mapMsg.err { background: #fdecea; }
+#mapMsg.warn { background: #fdf3e3; }
 
 /* Step 3 and shared folding sections */
 details.more { margin-top: 24px; border: 1px solid var(--line); border-radius: 12px; padding: 0 16px; }

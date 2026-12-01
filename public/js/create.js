@@ -62,7 +62,7 @@ function paintWizard() {
   $('wizNext').querySelector('.nx').textContent = cur === 5 ? '' : `: ${STEP_NAMES[next]}`;
   $('wizHint').textContent = locked && cur === 5
     ? (pay.checkout || pay.opening ? 'Finish or close the payment form to go back.' : 'Checking your payment. This takes a moment.')
-    : cur === 2 && !stepOpen(3) ? 'Fix the problem above to go on.' : '';
+    : cur === 2 && !stepOpen(3) && $('mapMsg').className === 'err' ? 'Fix the problem above to go on.' : '';
   // On step 1 before a file loads there is nothing to go back or on to, so the bar stays out of the way.
   $('wizNav').hidden = $('wizBack').hidden && $('wizNext').hidden && !$('wizHint').textContent;
   // The phone preview only has something to show from step 3 on.
@@ -76,7 +76,7 @@ function show(n, focus) {
   wiz.current = n;
   paintWizard();
   if (changed && focus) {
-    $('wizard').scrollIntoView({ block: 'start' });
+    window.scrollTo(0, 0);
     $('step' + n).querySelector('h2').focus({ preventScroll: true });
   }
 }
@@ -153,6 +153,7 @@ function loadText(text, name) {
   setMsg('fileMsg', `${name}: ${state.rows.length.toLocaleString('en-US')} rows read.`, 'ok');
   const dateCol = state.mapping.date;
   if (dateCol != null) $('dateOrder').value = guessDayFirst(state.rows.map((r) => r[dateCol])) ? 'dm' : 'md';
+  setMsg('mapMsg', '');
   renderMapping();
   enable('step2', true);
   recompute();
@@ -192,7 +193,7 @@ $('demoBtn').addEventListener('click', async () => {
     $('sBook').value = 'https://example.com/book';
   }
   // The sample fills fields under More options, so show them.
-  if ($('sHandle').value || $('sOffer').value) document.querySelector('details.more').open = true;
+  if ($('sHandle').value || $('sOffer').value) document.querySelector('#step3 details.more').open = true;
   recompute();
 });
 
@@ -204,7 +205,8 @@ function renderMapping() {
   const more = $('mappingMore');
   main.textContent = '';
   more.textContent = '';
-  for (const f of FIELDS) {
+  const ordered = [...MAP_MAIN.map((k) => FIELDS.find((f) => f.key === k)), ...FIELDS.filter((f) => !MAP_MAIN.includes(f.key))];
+  for (const f of ordered) {
     const row = document.createElement('div');
     row.className = 'maprow';
     const label = document.createElement('label');
