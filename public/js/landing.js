@@ -7,8 +7,9 @@ document.querySelectorAll('[data-product-name]').forEach((e) => { e.textContent 
 document.querySelectorAll('[data-price]').forEach((e) => { e.textContent = CONFIG.price; });
 
 const buy = document.getElementById('buy');
+// Without a payment link, buying happens inside the owner tool, after the owner has seen their own samples.
 if (safeUrl(CONFIG.paymentLink)) buy.href = CONFIG.paymentLink;
-else buy.remove();
+else { buy.href = 'create.html'; buy.removeAttribute('target'); buy.removeAttribute('rel'); }
 
 const contact = document.getElementById('contact');
 if (CONFIG.contactEmail) {
