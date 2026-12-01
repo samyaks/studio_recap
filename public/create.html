@@ -11,10 +11,20 @@
   <div class="wrap">
     <div class="nav"><a class="logo" href="index.html" data-product-name>Studio Recap</a><span class="hint">Your members' data stays in this browser.</span></div>
 
-    <div class="tool" style="margin-top:24px">
+    <nav aria-label="Steps" style="margin-top:24px">
+      <ol class="wizard" id="wizard">
+        <li><button type="button" data-step="1"><span class="num">1</span><span class="lbl">Upload</span></button></li>
+        <li><button type="button" data-step="2"><span class="num">2</span><span class="lbl">Columns</span></button></li>
+        <li><button type="button" data-step="3"><span class="num">3</span><span class="lbl">Make it yours</span></button></li>
+        <li><button type="button" data-step="4"><span class="num">4</span><span class="lbl">Review</span></button></li>
+        <li><button type="button" data-step="5"><span class="num">5</span><span class="lbl">Unlock</span></button></li>
+      </ol>
+    </nav>
+
+    <div class="tool" id="tool">
       <div>
         <div class="step" id="step1">
-          <h2><span class="num">1</span>Upload your attendance</h2>
+          <h2 tabindex="-1"><span class="num">1</span>Upload your attendance</h2>
           <p class="hint">Export a year of class visits from your booking system as a CSV file (one row per visit). In Excel or Google Sheets, use File, then Save as or Download, then CSV.</p>
           <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a CSV file">
             <strong>Drop your CSV here</strong> or click to choose a file
@@ -24,7 +34,7 @@
         </div>
 
         <div class="step" id="step2" aria-disabled="true">
-          <h2><span class="num">2</span>Check the columns</h2>
+          <h2 tabindex="-1"><span class="num">2</span>Check the columns</h2>
           <p class="hint">We guessed which column is which. Fix anything that's off. You need a date and at least one of member ID, email or name.</p>
           <div class="grid2" id="mapping"></div>
           <label for="dateOrder">Dates are written</label>
@@ -33,10 +43,11 @@
         </div>
 
         <div class="step" id="step3" aria-disabled="true">
-          <h2><span class="num">3</span>Make it yours</h2>
+          <h2 tabindex="-1"><span class="num">3</span>Make it yours</h2>
+          <p class="hint">Your members see this on their recaps. Watch the preview change as you type.</p>
           <div class="grid2">
             <div><label for="sName">Studio name</label><input id="sName" maxlength="60" placeholder="Juniper Yoga + Pilates"></div>
-            <div><label for="sHandle">Instagram handle</label><input id="sHandle" maxlength="30" placeholder="juniperyoga"></div>
+            <div><label for="sYear">Year</label><select id="sYear"></select></div>
             <div><label for="sColor">Main color</label><input type="color" id="sColor" value="#1f4d3a"></div>
             <div><label for="sAccent">Accent color</label><input type="color" id="sAccent" value="#f2c14e"></div>
           </div>
@@ -44,6 +55,10 @@
           <input id="sBook" type="url" maxlength="200" placeholder="https://">
           <label for="sNote">Thank-you note <span class="hint">(shown at the end of each recap, 140 characters)</span></label>
           <textarea id="sNote" maxlength="140" placeholder="Thank you for showing up for yourself this year. We loved every class with you."></textarea>
+          <details class="more">
+          <summary><b>More options</b> <span class="hint">(Instagram, offer, who gets a recap, short links)</span></summary>
+          <label for="sHandle">Instagram handle</label>
+          <input id="sHandle" maxlength="30" placeholder="juniperyoga">
           <label for="sOffer">Offer <span class="hint">(optional, 80 characters, shown to everyone)</span></label>
           <input id="sOffer" maxlength="80" placeholder="Bring a friend free to any class in January">
           <div class="grid2">
@@ -55,15 +70,14 @@
             <div>
               <label for="sMinutes">Class length when the export doesn't say <span class="hint">(minutes)</span></label>
               <input type="number" id="sMinutes" min="10" max="180" value="50">
-              <label for="sYear">Year</label>
-              <select id="sYear"></select>
             </div>
           </div>
           <label style="font-weight:400"><input type="checkbox" id="sShort" style="width:auto"> Short links <span class="hint">(leave the note, offer and booking link out of the link and put them in your email instead; use this if your email tool cuts long links)</span></label>
+          </details>
         </div>
 
         <div class="step" id="step4" aria-disabled="true">
-          <h2><span class="num">4</span>Review who gets what</h2>
+          <h2 tabindex="-1"><span class="num">4</span>Review who gets what</h2>
           <div class="split" id="split"></div>
           <p class="hint">Two of your members are ready to view and send, with no PREVIEW mark. Click one of them to see their recap on the right. The full link file and the studio image download after unlock.</p>
           <input id="search" placeholder="Search by name or email" style="margin-bottom:10px">
@@ -72,7 +86,7 @@
         </div>
 
         <div class="step" id="step5" aria-disabled="true">
-          <h2><span class="num">5</span>Unlock and download</h2>
+          <h2 tabindex="-1"><span class="num">5</span>Unlock and download</h2>
           <p class="hint">Two of your members are ready to view and send now, with no PREVIEW mark. Unlocking gets you every member's link and the studio image. You pay right here, and this page unlocks as soon as the payment goes through.</p>
           <p id="accountMsg" class="hint"></p>
           <div id="buyBox">
@@ -109,12 +123,18 @@
               <li>Put the link column in as a merge field behind a button like "See my year".</li>
               <li>Send a test to yourself first and tap the link on your phone.</li>
             </ol>
-            <p class="hint">If your tool shortens or breaks long links, turn on Short links in step 3 and download again.</p>
+            <p class="hint">If your tool shortens or breaks long links, turn on Short links under More options in step 3 and download again.</p>
           </details>
+        </div>
+
+        <div class="wiznav" id="wizNav">
+          <button type="button" class="secondary" id="wizBack">Back</button>
+          <span class="hint" id="wizHint"></span>
+          <button type="button" id="wizNext">Next</button>
         </div>
       </div>
 
-      <div class="sticky">
+      <div class="sticky" id="previewCol">
         <div class="phone"><iframe id="preview" title="Member recap preview" src="about:blank"></iframe></div>
         <p class="hint" id="previewName" style="text-align:center"></p>
       </div>

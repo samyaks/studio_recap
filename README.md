@@ -7,7 +7,7 @@ It is a static site with a few small Cloudflare Pages Functions: checkout, email
 ## Pages
 
 - `public/index.html`: landing page with a live sample recap.
-- `public/create.html`: the owner tool. Upload CSV, check columns, brand it, review who gets what. Two members can be viewed before paying. Unlock the rest opens Stripe's card form right inside step 5 (embedded Checkout), so the upload and settings stay loaded. When payment goes through, the page unlocks itself and the full link file and studio image download. The code is also emailed as a backup, and "Already paid?" in step 5 takes a pasted code or an email sign-in.
+- `public/create.html`: the owner tool, a guided five-step flow that shows one step at a time (Back, Next and a progress bar; the browser's back button moves between steps). Upload CSV, check columns, brand it, review who gets what. Two members can be viewed before paying. Unlock the rest opens Stripe's card form right inside step 5 (embedded Checkout), so the upload and settings stay loaded. When payment goes through, the page unlocks itself and the full link file and studio image download. The code is also emailed as a backup, and "Already paid?" in step 5 takes a pasted code or an email sign-in.
 - `public/r.html`: the member recap that each link opens.
 
 ## Run it locally

@@ -19,10 +19,78 @@ const paying = () => pay.opening || !!pay.session;
 
 document.querySelectorAll('[data-product-name]').forEach((e) => { e.textContent = CONFIG.productName; });
 
+// ---------- Guided steps ----------
+// One step shows at a time. A step is reachable once enable() opens it; Next goes to the following
+// step when that one is open, and Back always works, except while the payment form is open.
+const STEPS = [1, 2, 3, 4, 5];
+const STEP_NAMES = { 1: 'Upload', 2: 'Check the columns', 3: 'Make it yours', 4: 'Review who gets what', 5: 'Unlock and download' };
+const wiz = { current: 1, ready: false };
+const stepOpen = (n) => n === 1 || $('step' + n).getAttribute('aria-disabled') !== 'true';
+
+function paintWizard() {
+  if (!wiz.ready) return;
+  // If the step showing was closed (a new file, a broken column), fall back to the last open one before it.
+  while (wiz.current > 1 && !stepOpen(wiz.current)) wiz.current -= 1;
+  const cur = wiz.current;
+  const locked = paying();
+  STEPS.forEach((n) => { $('step' + n).hidden = n !== cur; });
+  document.querySelectorAll('#wizard button').forEach((b) => {
+    const n = Number(b.dataset.step);
+    b.disabled = n !== cur && (!stepOpen(n) || locked);
+    b.classList.toggle('done', n < cur);
+    if (n === cur) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+  });
+  $('wizBack').hidden = cur === 1;
+  $('wizBack').disabled = locked;
+  const next = cur + 1;
+  $('wizNext').hidden = cur === 5;
+  $('wizNext').disabled = cur === 5 || !stepOpen(next);
+  $('wizNext').textContent = cur === 5 ? 'Next' : `Next: ${STEP_NAMES[next]}`;
+  $('wizHint').textContent = locked && cur === 5 ? 'Finish or close the payment form to go back.'
+    : cur === 1 && !stepOpen(2) ? 'Upload a file, or try the sample studio, to go on.'
+      : cur === 2 && !stepOpen(3) ? 'Fix the columns above to go on.' : '';
+  // The phone preview only has something to show from step 3 on.
+  const solo = cur < 3;
+  $('previewCol').hidden = solo;
+  $('tool').classList.toggle('solo', solo);
+}
+
+function goStep(n, { push = true, focus = true } = {}) {
+  if (!STEPS.includes(n) || !stepOpen(n) || (paying() && n !== wiz.current)) return;
+  const changed = n !== wiz.current;
+  wiz.current = n;
+  paintWizard();
+  if (changed && push) history.pushState({ step: n }, '', '#step' + n);
+  if (changed && focus) {
+    $('wizard').scrollIntoView({ block: 'start' });
+    $('step' + n).querySelector('h2').focus({ preventScroll: true });
+  }
+}
+
 // Step 5 stays usable while a payment form is open in it, whatever happens to the steps above.
-function enable(id, on) { if (id === 'step5' && !on && paying()) return; const e = $(id); e.setAttribute('aria-disabled', on ? 'false' : 'true'); e.inert = !on; }
+function enable(id, on) {
+  if (id === 'step5' && !on && paying()) return;
+  const e = $(id); e.setAttribute('aria-disabled', on ? 'false' : 'true'); e.inert = !on;
+  paintWizard();
+}
 ['step2', 'step3', 'step4', 'step5'].forEach((id) => enable(id, false));
 function setMsg(id, text, cls = '') { const e = $(id); e.textContent = text; e.className = cls; }
+
+$('wizBack').addEventListener('click', () => goStep(wiz.current - 1));
+$('wizNext').addEventListener('click', () => goStep(wiz.current + 1));
+$('wizard').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-step]');
+  if (b) goStep(Number(b.dataset.step));
+});
+// The browser's back button moves between steps instead of leaving the page and losing the upload.
+history.replaceState({ step: 1 }, '', location.pathname + location.search);
+window.addEventListener('popstate', (e) => {
+  const n = e.state && Number(e.state.step);
+  if (paying()) { history.pushState({ step: wiz.current }, '', '#step' + wiz.current); return; }
+  if (n) goStep(stepOpen(n) ? n : wiz.current, { push: false });
+});
+wiz.ready = true;
+paintWizard();
 
 // ---------- Step 1: load a file ----------
 function loadText(text, name) {
@@ -46,6 +114,7 @@ function loadText(text, name) {
   renderMapping();
   enable('step2', true);
   recompute();
+  goStep(2);
 }
 
 $('drop').addEventListener('click', () => $('file').click());
@@ -315,6 +384,7 @@ function paidForThisStudio() {
 }
 
 function paintAccount() {
+  paintWizard();
   const email = state.account && state.account.email;
   const paid = paidForThisStudio();
   if (email) {
