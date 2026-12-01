@@ -9,73 +9,102 @@
 </head>
 <body>
   <div class="wrap">
-    <div class="nav"><a class="logo" href="index.html" data-product-name>Studio Recap</a><span class="hint">Your members' data stays in this browser.</span></div>
+    <div class="nav"><a class="logo" href="index.html" data-product-name>Studio Recap</a></div>
 
-    <div class="tool" style="margin-top:24px">
-      <div>
+    <main id="flow" class="solo">
+    <nav aria-label="Steps" class="stepper">
+      <ol class="wizard" id="wizard">
+        <li><button type="button" data-step="1" aria-label="Step 1: Upload"><span class="dot" aria-hidden="true">1</span><span class="lbl" aria-hidden="true">Upload</span></button></li>
+        <li><button type="button" data-step="2" aria-label="Step 2: Check the columns"><span class="dot" aria-hidden="true">2</span><span class="lbl" aria-hidden="true">Columns</span></button></li>
+        <li><button type="button" data-step="3" aria-label="Step 3: Make it yours"><span class="dot" aria-hidden="true">3</span><span class="lbl" aria-hidden="true">Brand</span></button></li>
+        <li><button type="button" data-step="4" aria-label="Step 4: Review who gets what"><span class="dot" aria-hidden="true">4</span><span class="lbl" aria-hidden="true">Review</span></button></li>
+        <li><button type="button" data-step="5" aria-label="Step 5: Unlock and download"><span class="dot" aria-hidden="true">5</span><span class="lbl" aria-hidden="true">Unlock</span></button></li>
+      </ol>
+    </nav>
+
+    <div class="tool" id="tool">
+      <div class="panel" id="panel">
         <div class="step" id="step1">
-          <h2><span class="num">1</span>Upload your attendance</h2>
-          <p class="hint">Export a year of class visits from your booking system as a CSV file (one row per visit). In Excel or Google Sheets, use File, then Save as or Download, then CSV.</p>
+          <p class="eyebrow">Step 1 of 5</p>
+          <h2 tabindex="-1">Upload your attendance</h2>
+          <p class="lead">Export a year of class visits from your booking system as a CSV, one row per visit.</p>
           <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a CSV file">
-            <strong>Drop your CSV here</strong> or click to choose a file
+            <span class="drop-icon" aria-hidden="true"></span>
+            <strong>Drop your CSV here</strong>
+            <span class="hint">or click to choose a file</span>
             <input type="file" id="file" accept=".csv,text/csv,.txt" hidden>
           </div>
-          <div class="row"><button type="button" class="secondary" id="demoBtn">Try it with a sample studio</button><span id="fileMsg" class="hint"></span></div>
+          <p id="fileMsg" class="hint"></p>
+          <div class="or"><span>No file handy?</span></div>
+          <div class="center"><button type="button" class="secondary" id="demoBtn">Try it with a sample studio</button></div>
+          <p class="hint small">In Excel or Google Sheets, use File, then Save as or Download, then CSV.</p>
         </div>
 
-        <div class="step" id="step2" aria-disabled="true">
-          <h2><span class="num">2</span>Check the columns</h2>
-          <p class="hint">We guessed which column is which. Fix anything that's off. You need a date and at least one of member ID, email or name.</p>
-          <div class="grid2" id="mapping"></div>
-          <label for="dateOrder">Dates are written</label>
-          <select id="dateOrder"><option value="md">Month first (3/14/2026)</option><option value="dm">Day first (14/3/2026)</option></select>
+        <div class="step" id="step2" aria-disabled="true" hidden>
+          <p class="eyebrow">Step 2 of 5</p>
+          <h2 tabindex="-1">Check the columns</h2>
+          <p class="lead">We matched your columns. Fix anything that's off. You need a date and at least one of member ID, email or name.</p>
           <p id="mapMsg"></p>
+          <div class="grid2 tight">
+            <div><label for="sYear">Year to recap</label><select id="sYear"></select></div>
+            <div><label for="dateOrder">Dates are written</label><select id="dateOrder"><option value="md">Month first (3/14/2026)</option><option value="dm">Day first (14/3/2026)</option></select></div>
+          </div>
+          <h3 class="group">Who came and when</h3>
+          <div class="maplist" id="mapping"></div>
+          <details class="more" id="mapMore">
+            <summary>Class details <span class="hint" id="mapMoreCount"></span></summary>
+            <div class="maplist" id="mappingMore"></div>
+          </details>
         </div>
 
-        <div class="step" id="step3" aria-disabled="true">
-          <h2><span class="num">3</span>Make it yours</h2>
+        <div class="step" id="step3" aria-disabled="true" hidden>
+          <p class="eyebrow">Step 3 of 5</p>
+          <h2 tabindex="-1">Make it yours</h2>
+          <p class="lead">Your members see this on their recaps. The phone preview updates as you type.</p>
+          <label for="sName">Studio name</label>
+          <input id="sName" maxlength="60" placeholder="Juniper Yoga + Pilates">
           <div class="grid2">
-            <div><label for="sName">Studio name</label><input id="sName" maxlength="60" placeholder="Juniper Yoga + Pilates"></div>
-            <div><label for="sHandle">Instagram handle</label><input id="sHandle" maxlength="30" placeholder="juniperyoga"></div>
             <div><label for="sColor">Main color</label><input type="color" id="sColor" value="#1f4d3a"></div>
             <div><label for="sAccent">Accent color</label><input type="color" id="sAccent" value="#f2c14e"></div>
           </div>
-          <label for="sBook">Booking link <span class="hint">(for the Book a class button)</span></label>
+          <label for="sBook">Booking link <span class="hint">for the Book a class button</span></label>
           <input id="sBook" type="url" maxlength="200" placeholder="https://">
-          <label for="sNote">Thank-you note <span class="hint">(shown at the end of each recap, 140 characters)</span></label>
+          <label for="sNote">Thank-you note <span class="hint">shown at the end, up to 140 characters</span></label>
           <textarea id="sNote" maxlength="140" placeholder="Thank you for showing up for yourself this year. We loved every class with you."></textarea>
-          <label for="sOffer">Offer <span class="hint">(optional, 80 characters, shown to everyone)</span></label>
-          <input id="sOffer" maxlength="80" placeholder="Bring a friend free to any class in January">
-          <div class="grid2">
-            <div>
-              <label for="sMin">Recap goes to members averaging at least <b id="sMinVal">2</b> visits a month</label>
-              <input type="range" id="sMin" min="0" max="8" step="0.5" value="2">
-              <p class="hint">Members below this get a short welcome-back note with no numbers, so nobody is reminded how little they came. Class-pack and drop-in customers always get the recap.</p>
-            </div>
-            <div>
-              <label for="sMinutes">Class length when the export doesn't say <span class="hint">(minutes)</span></label>
-              <input type="number" id="sMinutes" min="10" max="180" value="50">
-              <label for="sYear">Year</label>
-              <select id="sYear"></select>
-            </div>
-          </div>
-          <label style="font-weight:400"><input type="checkbox" id="sShort" style="width:auto"> Short links <span class="hint">(leave the note, offer and booking link out of the link and put them in your email instead; use this if your email tool cuts long links)</span></label>
+          <details class="more">
+            <summary>More options <span class="hint">Instagram, offer, class length, short links</span></summary>
+            <label for="sHandle">Instagram handle</label>
+            <input id="sHandle" maxlength="30" placeholder="juniperyoga">
+            <label for="sOffer">Offer <span class="hint">optional, up to 80 characters, shown to everyone</span></label>
+            <input id="sOffer" maxlength="80" placeholder="Bring a friend free to any class in January">
+            <label for="sMinutes">Class length when the export doesn't say <span class="hint">minutes</span></label>
+            <input type="number" id="sMinutes" min="10" max="180" value="50" class="short">
+            <label class="check"><input type="checkbox" id="sShort"> <span>Short links <span class="hint">Leave the note, offer and booking link out of the link and put them in your email instead. Use this if your email tool cuts long links.</span></span></label>
+          </details>
         </div>
 
-        <div class="step" id="step4" aria-disabled="true">
-          <h2><span class="num">4</span>Review who gets what</h2>
+        <div class="step" id="step4" aria-disabled="true" hidden>
+          <p class="eyebrow">Step 4 of 5</p>
+          <h2 tabindex="-1">Review who gets what</h2>
+          <p class="lead">Regulars get their year in numbers. Members who barely came get a warm welcome-back note instead.</p>
           <div class="split" id="split"></div>
-          <p class="hint">Two of your members are ready to view and send, with no PREVIEW mark. Click one of them to see their recap on the right. The full link file and the studio image download after unlock.</p>
-          <input id="search" placeholder="Search by name or email" style="margin-bottom:10px">
+          <div class="threshold">
+            <label for="sMin">Recap goes to members averaging at least <b id="sMinVal">2</b> visits a month</label>
+            <input type="range" id="sMin" min="0" max="8" step="0.5" value="2">
+            <p class="hint">Members below this get a short welcome-back note with no numbers. Class-pack and drop-in customers always get the recap.</p>
+          </div>
+          <p class="hint">Pick a member to see their recap in the preview. The two marked Free are yours to send now; the rest unlock in step 5.</p>
+          <input id="search" type="search" placeholder="Search by name or email">
           <div class="scroll"><table><thead><tr><th>Name</th><th>Visits</th><th>A month</th><th>Gets</th></tr></thead><tbody id="members"></tbody></table></div>
           <p id="problems" class="hint"></p>
         </div>
 
-        <div class="step" id="step5" aria-disabled="true">
-          <h2><span class="num">5</span>Unlock and download</h2>
-          <p class="hint">Two of your members are ready to view and send now, with no PREVIEW mark. Unlocking gets you every member's link and the studio image. You pay right here, and this page unlocks as soon as the payment goes through.</p>
+        <div class="step" id="step5" aria-disabled="true" hidden>
+          <p class="eyebrow">Step 5 of 5</p>
+          <h2 tabindex="-1">Unlock and download</h2>
+          <p class="lead">Get every member's personal link and your studio image. You pay right here, and this page unlocks as soon as the payment goes through.</p>
           <p id="accountMsg" class="hint"></p>
-          <div id="buyBox">
+          <div id="buyBox" class="buybox">
             <p id="buyFor" class="hint"></p>
             <div class="row" id="buyRow" style="margin-top:0">
               <button type="button" id="buyList">Unlock the rest</button>
@@ -86,41 +115,52 @@
             <p class="row" style="margin-top:8px"><button type="button" class="secondary" id="payCancel">Close the payment form</button></p>
           </div>
           <p id="buyMsg"></p>
-          <details id="paidBox">
-            <summary><b>Already paid?</b></summary>
+          <p id="unlockMsg" role="status"></p>
+          <div class="row">
+            <button type="button" id="dlLinks">Download member links (CSV)</button>
+            <button type="button" class="secondary" id="dlStudio">Download studio image</button>
+          </div>
+          <details class="more" id="paidBox">
+            <summary>Already paid?</summary>
             <p class="hint" id="paidHint">Sign in with the email you paid with and the full list unlocks here. Or paste the unlock code from your receipt email.</p>
             <div class="row" style="margin-top:0" id="signInRow">
               <input id="buyerEmail" type="email" autocomplete="email" placeholder="Email you paid with" style="flex:1">
               <button type="button" class="secondary" id="signInBtn">Email me a sign-in link</button>
             </div>
+            <p id="paidMsg" role="status"></p>
             <label for="code">Unlock code</label>
             <div class="row" style="margin-top:0"><input id="code" placeholder="Paste the code from your receipt email" style="flex:1"><button type="button" id="unlockBtn">Unlock</button></div>
           </details>
-          <p id="unlockMsg"></p>
-          <div class="row">
-            <button type="button" id="dlLinks">Download member links (CSV)</button>
-            <button type="button" class="secondary" id="dlStudio">Download studio image</button>
-          </div>
-          <details style="margin-top:16px">
-            <summary><b>How to send them</b></summary>
+          <details class="more">
+            <summary>How to send them</summary>
             <ol class="hint">
               <li>Import the CSV into your email tool, or into your booking system's email feature. Each row has the member's email, first name, which message they get, and their personal link.</li>
               <li>Make two emails: one for <b>recap</b> rows (subject idea: "Your year at the studio is here") and one for <b>welcome_back</b> rows (subject idea: "Your spot is saved for January").</li>
               <li>Put the link column in as a merge field behind a button like "See my year".</li>
               <li>Send a test to yourself first and tap the link on your phone.</li>
             </ol>
-            <p class="hint">If your tool shortens or breaks long links, turn on Short links in step 3 and download again.</p>
+            <p class="hint">If your tool shortens or breaks long links, go back to step 3 (Make it yours), open More options, turn on Short links, then come back here and download again.</p>
           </details>
+        </div>
+
+        <div class="wiznav" id="wizNav">
+          <button type="button" class="secondary" id="wizBack">Back</button>
+          <span class="hint" id="wizHint"></span>
+          <button type="button" class="link peek" id="wizPeek">See preview</button>
+          <button type="button" id="wizNext">Next<span class="nx"></span></button>
         </div>
       </div>
 
-      <div class="sticky">
+      <aside class="preview" id="previewCol" aria-label="Phone preview" hidden>
+        <p class="eyebrow center">Live preview</p>
         <div class="phone"><iframe id="preview" title="Member recap preview" src="about:blank"></iframe></div>
-        <p class="hint" id="previewName" style="text-align:center"></p>
-      </div>
+        <p class="hint center" id="previewName"></p>
+        <p class="center back-edit"><button type="button" class="link" id="backEdit">Back to editing</button></p>
+      </aside>
     </div>
+    </main>
     <footer>
-      <p>Your file stays in this browser and is never uploaded. <a href="legal.html">Terms and privacy</a></p>
+      <p>We never upload or store your members' data. <a href="legal.html">Terms and privacy</a></p>
     </footer>
   </div>
   <script type="module" src="js/lib/report.js"></script>

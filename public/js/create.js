@@ -19,10 +19,136 @@ const paying = () => pay.opening || !!pay.session;
 
 document.querySelectorAll('[data-product-name]').forEach((e) => { e.textContent = CONFIG.productName; });
 
+// ---------- Guided steps ----------
+// One step shows at a time. A step is reachable once enable() opens it; Next goes to the following
+// step when that one is open, and Back always works, except while the payment form is open.
+// Each step gets a browser history entry, so the browser's back button moves between steps.
+const STEPS = [1, 2, 3, 4, 5];
+const STEP_NAMES = { 1: 'Upload', 2: 'Check the columns', 3: 'Make it yours', 4: 'Review who gets what', 5: 'Unlock and download' };
+// trail[i] is the step shown at this page's history entry i; load tells this page's entries from a reload's.
+const wiz = { current: 1, furthest: 1, ready: false, i: 0, trail: [1], load: Math.random().toString(36).slice(2) };
+const stepOpen = (n) => n === 1 || $('step' + n).getAttribute('aria-disabled') !== 'true';
+const entry = (n) => ({ step: n, i: wiz.i, load: wiz.load });
+
+function paintWizard() {
+  if (!wiz.ready) return;
+  // If the step showing was closed (a new file, a broken column), fall back to the last open one before it.
+  const was = wiz.current;
+  while (wiz.current > 1 && !stepOpen(wiz.current)) wiz.current -= 1;
+  const cur = wiz.current;
+  wiz.furthest = Math.max(wiz.furthest, cur);
+  while (wiz.furthest > cur && !stepOpen(wiz.furthest)) wiz.furthest -= 1;
+  if (cur !== was) {
+    wiz.trail[wiz.i] = cur;
+    history.replaceState(entry(cur), '', '#step' + cur);
+  }
+  const locked = paying();
+  const lostFocus = $('step' + was).contains(document.activeElement);
+  STEPS.forEach((n) => { $('step' + n).hidden = n !== cur; });
+  if (cur !== was && lostFocus) $('step' + cur).querySelector('h2').focus({ preventScroll: true });
+  document.querySelectorAll('#wizard button').forEach((btn) => {
+    const n = Number(btn.dataset.step);
+    btn.disabled = n !== cur && (!stepOpen(n) || locked);
+    // Steps behind the furthest one reached keep their check mark, even after jumping back.
+    const reach = Math.max(cur, wiz.furthest);
+    btn.classList.toggle('done', n !== cur && n < reach && stepOpen(n));
+    btn.classList.toggle('seen', n !== cur && n === reach && stepOpen(n));
+    btn.parentElement.classList.toggle('cur', n === cur);
+    btn.parentElement.classList.toggle('done-line', n <= reach && stepOpen(n));
+    if (n === cur) btn.setAttribute('aria-current', 'step'); else btn.removeAttribute('aria-current');
+  });
+  $('wizBack').hidden = cur === 1;
+  $('wizBack').disabled = locked;
+  const next = cur + 1;
+  // Step 1 moves on by itself once a file loads, so Next only shows there after that.
+  $('wizNext').hidden = cur === 5 || (cur === 1 && !stepOpen(2));
+  $('wizNext').disabled = cur === 5 || !stepOpen(next);
+  $('wizNext').firstChild.textContent = 'Next';
+  $('wizNext').querySelector('.nx').textContent = cur === 5 ? '' : `: ${STEP_NAMES[next]}`;
+  $('wizHint').textContent = locked && cur === 5
+    ? (pay.checkout || pay.opening ? 'Finish or close the payment form to go back.' : 'Checking your payment. This takes a moment.')
+    : cur === 2 && !stepOpen(3) && $('mapMsg').className === 'err' ? 'Fix the problem above to go on.' : '';
+  // On step 1 before a file loads there is nothing to go back or on to, so the bar stays out of the way.
+  $('wizNav').hidden = $('wizBack').hidden && $('wizNext').hidden && !$('wizHint').textContent;
+  // The phone preview only has something to show from step 3 on.
+  const solo = cur < 3;
+  $('previewCol').hidden = solo;
+  $('wizPeek').hidden = solo;
+  $('flow').classList.toggle('solo', solo);
+}
+
+function show(n, focus) {
+  const changed = n !== wiz.current;
+  wiz.current = n;
+  paintWizard();
+  if (changed && focus) {
+    window.scrollTo(0, 0);
+    $('step' + n).querySelector('h2').focus({ preventScroll: true });
+  }
+}
+
+function goStep(n, { focus = true } = {}) {
+  if (!STEPS.includes(n) || !stepOpen(n) || (paying() && n !== wiz.current) || n === wiz.current) return;
+  if (n < wiz.current) {
+    // Going back: return to that step's own history entry if it has one, so browser back and forward stay in order.
+    const j = wiz.trail.lastIndexOf(n, wiz.i);
+    if (j >= 0 && j < wiz.i) { history.go(j - wiz.i); return; }
+    wiz.trail[wiz.i] = n;
+    history.replaceState(entry(n), '', '#step' + n);
+  } else {
+    wiz.i += 1;
+    wiz.trail.length = wiz.i;
+    wiz.trail.push(n);
+    history.pushState(entry(n), '', '#step' + n);
+  }
+  show(n, focus);
+}
+
 // Step 5 stays usable while a payment form is open in it, whatever happens to the steps above.
-function enable(id, on) { if (id === 'step5' && !on && paying()) return; const e = $(id); e.setAttribute('aria-disabled', on ? 'false' : 'true'); e.inert = !on; }
+function enable(id, on) {
+  if (id === 'step5' && !on && paying()) return;
+  const e = $(id); e.setAttribute('aria-disabled', on ? 'false' : 'true'); e.inert = !on;
+  paintWizard();
+}
 ['step2', 'step3', 'step4', 'step5'].forEach((id) => enable(id, false));
 function setMsg(id, text, cls = '') { const e = $(id); e.textContent = text; e.className = cls; }
+
+$('wizPeek').addEventListener('click', () => {
+  $('previewCol').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $('backEdit').focus({ preventScroll: true });
+});
+$('backEdit').addEventListener('click', () => {
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  $('step' + wiz.current).querySelector('h2').focus({ preventScroll: true });
+});
+$('wizBack').addEventListener('click', () => goStep(wiz.current - 1));
+$('wizNext').addEventListener('click', () => goStep(wiz.current + 1));
+$('wizard').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-step]');
+  if (b) goStep(Number(b.dataset.step));
+});
+// The browser's back button moves between steps instead of leaving the page and losing the upload.
+// Each step opens at the top, so the browser shouldn't restore an old scroll position over it.
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+history.replaceState(entry(1), '', location.pathname + location.search);
+window.addEventListener('popstate', (e) => {
+  const st = e.state;
+  if (!st || st.load !== wiz.load) {
+    // An entry from before a reload: keep showing the current step.
+    history.replaceState(entry(wiz.current), '', '#step' + wiz.current);
+    return;
+  }
+  if (paying() && st.step !== wiz.current) { history.go(wiz.i - st.i); return; } // undo the move
+  wiz.i = st.i;
+  const n = Number(st.step);
+  if (stepOpen(n)) show(n, true);
+  else {
+    wiz.trail[wiz.i] = wiz.current;
+    history.replaceState(entry(wiz.current), '', '#step' + wiz.current);
+  }
+});
+wiz.ready = true;
+paintWizard();
 
 // ---------- Step 1: load a file ----------
 function loadText(text, name) {
@@ -43,9 +169,12 @@ function loadText(text, name) {
   setMsg('fileMsg', `${name}: ${state.rows.length.toLocaleString('en-US')} rows read.`, 'ok');
   const dateCol = state.mapping.date;
   if (dateCol != null) $('dateOrder').value = guessDayFirst(state.rows.map((r) => r[dateCol])) ? 'dm' : 'md';
+  setMsg('mapMsg', '');
+  $('drop').querySelector('strong').textContent = 'Drop a different CSV here';
   renderMapping();
   enable('step2', true);
   recompute();
+  goStep(2);
 }
 
 $('drop').addEventListener('click', () => $('file').click());
@@ -80,39 +209,58 @@ $('demoBtn').addEventListener('click', async () => {
     $('sOffer').value = 'Bring a friend free to any class in January';
     $('sBook').value = 'https://example.com/book';
   }
+  // The sample fills fields under More options, so show them.
+  if ($('sHandle').value || $('sOffer').value) document.querySelector('#step3 details.more').open = true;
   recompute();
 });
 
 // ---------- Step 2: mapping ----------
+// The fields that decide who a visit belongs to and when come first; the rest only add detail.
+const MAP_MAIN = ['date', 'memberId', 'fullName', 'firstName', 'lastName', 'email'];
 function renderMapping() {
-  const box = $('mapping');
-  box.textContent = '';
-  for (const f of FIELDS) {
-    const wrap = document.createElement('div');
+  const main = $('mapping');
+  const more = $('mappingMore');
+  main.textContent = '';
+  more.textContent = '';
+  const ordered = [...MAP_MAIN.map((k) => FIELDS.find((f) => f.key === k)), ...FIELDS.filter((f) => !MAP_MAIN.includes(f.key))];
+  for (const f of ordered) {
+    const row = document.createElement('div');
+    row.className = 'maprow';
     const label = document.createElement('label');
-    label.textContent = f.label + (f.required ? ' *' : '');
+    label.textContent = f.label + (f.required ? ' (required)' : '');
     label.htmlFor = 'map_' + f.key;
     const sel = document.createElement('select');
     sel.id = 'map_' + f.key;
     const none = document.createElement('option');
-    none.value = ''; none.textContent = '(none)';
+    none.value = ''; none.textContent = 'Not in my file';
     sel.appendChild(none);
     state.header.forEach((h, i) => {
       const o = document.createElement('option');
       o.value = String(i);
       const sample = (state.rows.find((r) => r[i]) || [])[i] || '';
-      o.textContent = `${h || 'Column ' + (i + 1)}${sample ? ' (e.g. ' + sample.slice(0, 24) + ')' : ''}`;
+      const short = sample.length > 24 ? sample.slice(0, 23) + '…' : sample;
+      o.textContent = `${h || 'Column ' + (i + 1)}${short ? ' (e.g. ' + short + ')' : ''}`;
       sel.appendChild(o);
     });
     sel.value = state.mapping[f.key] != null ? String(state.mapping[f.key]) : '';
+    const paint = () => row.classList.toggle('unset', sel.value === '');
+    paint();
     sel.addEventListener('change', () => {
       if (sel.value === '') delete state.mapping[f.key];
       else state.mapping[f.key] = Number(sel.value);
+      paint();
+      countMore();
       recompute();
     });
-    wrap.append(label, sel);
-    box.appendChild(wrap);
+    row.append(label, sel);
+    if (MAP_MAIN.includes(f.key)) main.appendChild(row);
+    else more.appendChild(row);
   }
+  countMore();
+}
+function countMore() {
+  const sels = [...$('mappingMore').querySelectorAll('select')];
+  $('mapMoreCount').textContent = `${sels.filter((x) => x.value !== '').length} of ${sels.length} found`;
 }
 $('dateOrder').addEventListener('change', () => recompute());
 
@@ -167,7 +315,7 @@ function doCompute() {
   fillYears(visits, result.summary.year);
   const { summary } = result;
   if (!summary.members) {
-    setMsg('mapMsg', `No visits in ${summary.year} could be read. Check the date column and date order.`, 'err');
+    setMsg('mapMsg', `No past visits in ${summary.year} could be read. Pick another year, or check the date column and date order.`, 'err');
     ['step3', 'step4', 'step5'].forEach((s) => enable(s, false));
     return;
   }
@@ -207,12 +355,13 @@ function fillYears(visits, current) {
   sel.value = String(current);
 }
 
-function chip(label, n) {
+function chip(label, n, note) {
   const c = document.createElement('span');
   c.className = 'chip';
   const b = document.createElement('b');
   b.textContent = n.toLocaleString('en-US');
-  c.append(b, ' ' + label);
+  c.append(b, label);
+  if (note) { const i = document.createElement('small'); i.textContent = note; c.append(i); }
   return c;
 }
 
@@ -220,7 +369,10 @@ function renderSplit() {
   const s = state.result.summary;
   const box = $('split');
   box.textContent = '';
-  box.append(chip('get a recap', s.recaps), chip('get the welcome-back note', s.welcomes), chip('on packs or drop-ins (always a recap)', s.packs));
+  box.append(
+    chip('get a recap', s.recaps, s.packs ? `including ${s.packs.toLocaleString('en-US')} on packs or drop-ins` : ''),
+    chip('get a welcome-back note', s.welcomes),
+  );
   const p = s.problems;
   const bits = [];
   if (p.skippedStatus) bits.push(`${p.skippedStatus.toLocaleString('en-US')} cancellations or no-shows left out`);
@@ -235,18 +387,27 @@ function renderMembers() {
   const q = $('search').value.trim().toLowerCase();
   const body = $('members');
   body.textContent = '';
-  const list = state.result.members.filter((m) => !q || `${m.firstName} ${m.lastName} ${m.email}`.toLowerCase().includes(q)).slice(0, 300);
+  const free = new Set(pickSampleMembers(state.result.members).map((m) => m.key));
+  const match = state.result.members.filter((m) => !q || `${m.firstName} ${m.lastName} ${m.email}`.toLowerCase().includes(q));
+  // While locked, the two free members go first so they're easy to find.
+  const first = state.unlocked ? [] : match.filter((m) => free.has(m.key));
+  const list = [...first, ...match.filter((m) => !first.includes(m))].slice(0, 300);
   for (const m of list) {
     const tr = document.createElement('tr');
     tr.className = 'pick' + (m.key === state.selected ? ' on' : '');
     const name = document.createElement('td'); name.textContent = `${m.firstName} ${m.lastName}`.trim() || m.email;
-    const visits = document.createElement('td'); visits.textContent = String(m.total);
-    const pm = document.createElement('td'); pm.textContent = m.perMonth.toFixed(1);
+    const visits = document.createElement('td'); visits.className = 'n'; visits.textContent = String(m.total);
+    const pm = document.createElement('td'); pm.className = 'n'; pm.textContent = m.perMonth.toFixed(1);
     const gets = document.createElement('td');
     const tag = document.createElement('span');
     tag.className = 'tag ' + (m.kind === 'recap' ? 'r' : 'w');
     tag.textContent = m.kind === 'recap' ? 'Recap' : 'Welcome back';
     gets.appendChild(tag);
+    if (!state.unlocked && free.has(m.key)) {
+      const f = document.createElement('span');
+      f.className = 'tag free'; f.textContent = 'Free';
+      gets.append(' ', f);
+    }
     tr.append(name, visits, pm, gets);
     tr.addEventListener('click', () => { state.selected = m.key; renderMembers(); refreshPreview(); });
     body.appendChild(tr);
@@ -263,9 +424,16 @@ function linkOptions() {
   return { preview: false, short: $('sShort').checked, unlockCode: CONFIG.signedLinks ? state.unlockCode : '' };
 }
 
-function lockedLine(member) {
-  const who = member ? (`${member.firstName} ${member.lastName}`.trim() || member.email) : '';
-  return who ? `${who}'s recap is part of the full list.` : 'This recap is part of the full list.';
+const nameOf = (m) => (m ? (`${m.firstName} ${m.lastName}`.trim() || m.email) : '');
+// The caption under the phone: whose recap is showing, and why it isn't the one picked when that one is locked.
+function lockedLine(member, shown) {
+  const who = nameOf(member);
+  const sample = shown ? `Showing ${shown.firstName || nameOf(shown)}, a free sample. ` : '';
+  return sample + (who ? `${who}'s recap unlocks in step 5.` : 'The rest unlock in step 5.');
+}
+function shownLine(m, open) {
+  const what = m.kind === 'recap' ? 'recap' : 'welcome-back note';
+  return `${m.firstName || nameOf(m)}'s ${what}${open && !state.unlocked ? ' (free)' : ''}`;
 }
 
 let previewTimer = null;
@@ -292,7 +460,7 @@ function refreshPreview() {
     // link would reload the phone even when the sample on screen is unchanged.
     const stamp = studioStamp();
     if (!open && state.shown === m.key && shownStamp === stamp) {
-      $('previewName').textContent = lockedLine(selected);
+      $('previewName').textContent = selected ? lockedLine(selected, m) : shownLine(m, true);
       return;
     }
     const src = linkBase() + '#' + await encodePayload(memberPayload(m, studio(), linkOptions()));
@@ -300,9 +468,7 @@ function refreshPreview() {
     state.shown = m.key;
     shownStamp = stamp;
     if (shownSrc !== src) { shownSrc = src; $('preview').src = src; }
-    $('previewName').textContent = open
-      ? `${m.firstName || m.email}: ${m.kind === 'recap' ? 'recap' : 'welcome-back note'}`
-      : lockedLine(selected);
+    $('previewName').textContent = open || !selected ? shownLine(m, true) : lockedLine(selected, m);
   }, 150);
 }
 
@@ -315,6 +481,7 @@ function paidForThisStudio() {
 }
 
 function paintAccount() {
+  paintWizard();
   const email = state.account && state.account.email;
   const paid = paidForThisStudio();
   if (email) {
@@ -332,8 +499,13 @@ function paintAccount() {
   const year = studio().year;
   $('buyFor').textContent = normalizeStudioName(name)
     ? `This unlocks "${name}" for ${year}. Members see that name on their recaps, so check the spelling first.`
-    : 'Add your studio name in step 3 first.';
+    : 'Add your studio name first: go back to step 3, Make it yours.';
   const done = paid || state.unlocked;
+  // Before unlock, the main action is paying; the free links are a side option and the studio image waits.
+  const full = state.unlocked;
+  $('dlLinks').className = full ? '' : 'secondary';
+  $('dlLinks').textContent = full ? (n ? `Download all ${n.toLocaleString('en-US')} member links (CSV)` : 'Download member links (CSV)') : 'Download the 2 free links (CSV)';
+  $('dlStudio').hidden = !full;
   $('buyBox').hidden = done || paying() || !!pay.paid || !!pay.completed;
   $('paidBox').hidden = done;
 }
@@ -523,12 +695,13 @@ $('buyList').addEventListener('click', async () => {
   if (!state.result || paying() || pay.paid || pay.completed) return;
   const name = typedStudioName();
   const year = studio().year;
-  if (!normalizeStudioName(name)) { setMsg('buyMsg', 'Add your studio name in step 3 first.', 'err'); return; }
-  if (!year) { setMsg('buyMsg', 'Pick a year in step 3 first.', 'err'); return; }
+  if (!normalizeStudioName(name)) { setMsg('buyMsg', 'Add your studio name first: go back to step 3, Make it yours.', 'err'); return; }
+  if (!year) { setMsg('buyMsg', 'Pick a year in step 2 first.', 'err'); return; }
   const email = (state.account && state.account.email) || '';
   $('buyList').disabled = true;
   pay.opening = true;
   lockStudio(true);
+  paintWizard();
   setMsg('buyMsg', 'Opening the payment form...');
   try {
     const res = await fetch('/api/checkout', {
@@ -539,7 +712,7 @@ $('buyList').addEventListener('click', async () => {
     const data = await res.json().catch(() => ({}));
     if (!res.ok || typeof data.clientSecret !== 'string' || typeof data.sessionId !== 'string' || typeof data.publishableKey !== 'string') {
       setMsg('buyMsg', res.status === 500 ? "Checkout isn't set up on this site yet."
-        : res.status === 400 ? "That studio name or year can't be used for a code. Check them in step 3."
+        : res.status === 400 ? "That studio name or year can't be used for a code. Check the name in step 3 and the year in step 2."
           : "The payment form didn't open. Try again.", 'err');
       lockStudio(false);
       return;
@@ -578,6 +751,7 @@ $('buyList').addEventListener('click', async () => {
   } finally {
     pay.opening = false;
     $('buyList').disabled = false;
+    paintWizard();
   }
 });
 
@@ -601,20 +775,20 @@ $('payCancel').addEventListener('click', async () => {
 
 $('signInBtn').addEventListener('click', async () => {
   const email = buyerEmail();
-  if (!validBuyerEmail(email)) { setMsg('unlockMsg', 'Add the email you paid with.', 'err'); return; }
+  if (!validBuyerEmail(email)) { setMsg('paidMsg', 'Add the email you paid with.', 'err'); return; }
   $('signInBtn').disabled = true;
-  setMsg('unlockMsg', 'Sending a sign-in link...');
+  setMsg('paidMsg', 'Sending a sign-in link...');
   try {
     const res = await fetch('/api/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email }),
     });
-    if (res.ok) setMsg('unlockMsg', `Check ${email} for a sign-in link. It expires in 15 minutes.`, 'ok');
-    else if (res.status === 500) setMsg('unlockMsg', "Sign-in isn't set up on this site yet.", 'err');
-    else setMsg('unlockMsg', "The sign-in email didn't send. Try again.", 'err');
+    if (res.ok) setMsg('paidMsg', `Check ${email} for a sign-in link. It expires in 15 minutes.`, 'ok');
+    else if (res.status === 500) setMsg('paidMsg', "Sign-in isn't set up on this site yet.", 'err');
+    else setMsg('paidMsg', "The sign-in email didn't send. Try again.", 'err');
   } catch {
-    setMsg('unlockMsg', "The sign-in email didn't send. Try again.", 'err');
+    setMsg('paidMsg', "The sign-in email didn't send. Try again.", 'err');
   }
   $('signInBtn').disabled = false;
 });
@@ -633,7 +807,7 @@ async function checkUnlock() {
   } else if (!code) {
     msg = '';
   } else if (!normalizeStudioName(typedStudioName())) {
-    msg = 'Add your studio name in step 3 first.'; cls = 'err';
+    msg = 'Add your studio name first: go back to step 3, Make it yours.'; cls = 'err';
   } else if (!(await ed25519Supported())) {
     msg = 'This browser is too old to check unlock codes. Update it, or use a current Chrome, Safari, Edge or Firefox.'; cls = 'err';
   } else {

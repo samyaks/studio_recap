@@ -14,8 +14,8 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -w
 .card.on { opacity: 1; transform: none; visibility: visible; }
 .card h1, .card h2 { margin: 0; font: inherit; }
 .eyebrow { font-size: 17px; font-weight: 600; margin-bottom: 14px; }
-.big { font-size: clamp(48px, 16vw, 92px); font-weight: 850; line-height: 1; letter-spacing: -0.03em; overflow-wrap: normal; word-break: normal; hyphens: none; }
-.big.long { font-size: clamp(32px, 9vw, 52px); line-height: 1.08; overflow-wrap: anywhere; }
+.card .big { font-size: clamp(48px, 16vw, 92px); font-weight: 850; line-height: 1; letter-spacing: -0.03em; overflow-wrap: normal; word-break: normal; hyphens: none; }
+.card .big.long { font-size: clamp(32px, 9vw, 52px); line-height: 1.08; overflow-wrap: anywhere; }
 .line { font-size: 22px; font-weight: 600; margin-top: 12px; }
 .sub { font-size: 18px; margin-top: 18px; }
 .accent { width: 56px; height: 6px; border-radius: 3px; background: var(--accent); margin-bottom: 26px; flex: none; }
