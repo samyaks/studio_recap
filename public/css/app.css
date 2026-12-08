@@ -121,6 +121,7 @@ button.link { background: none; padding: 8px 4px; color: var(--brand); text-deco
 .or { display: flex; align-items: center; gap: 12px; margin: 24px 0 16px; color: var(--muted); font-size: 14px; }
 .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 #step1 .small { margin-top: 24px; }
+#step1 #exampleHelp { margin-top: 8px; }
 
 /* Step 2 */
 .grid2.tight label { margin-top: 0; }

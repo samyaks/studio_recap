@@ -1,0 +1,13 @@
+Member ID,Member Name,Email,Class Date,Class Time,Class Name,Instructor,Membership,Status
+1001,"Rivera, Ana",ana.rivera@example.com,1/6/2026,6:00 AM,Sunrise Vinyasa,Kenji,Unlimited Monthly,Signed In
+1001,"Rivera, Ana",ana.rivera@example.com,1/8/2026,6:00 AM,Sunrise Vinyasa,Kenji,Unlimited Monthly,Signed In
+1001,"Rivera, Ana",ana.rivera@example.com,1/13/2026,6:00 AM,Sunrise Vinyasa,Kenji,Unlimited Monthly,Signed In
+1001,"Rivera, Ana",ana.rivera@example.com,1/15/2026,12:00 PM,Mat Pilates,Tess,Unlimited Monthly,Signed In
+1002,"Chen, Marcus",marcus.chen@example.com,1/6/2026,6:00 PM,Power Sculpt,Tess,8 Classes a Month,Signed In
+1002,"Chen, Marcus",marcus.chen@example.com,1/9/2026,6:00 PM,Power Sculpt,Tess,8 Classes a Month,Signed In
+1002,"Chen, Marcus",marcus.chen@example.com,1/16/2026,6:00 PM,Power Sculpt,Tess,8 Classes a Month,Signed In
+1003,"Okafor, Dana",dana.okafor@example.com,2/2/2026,9:00 AM,Mat Pilates,Tess,10-Class Pack,Signed In
+1003,"Okafor, Dana",dana.okafor@example.com,2/4/2026,9:00 AM,Mat Pilates,Tess,10-Class Pack,Signed In
+1003,"Okafor, Dana",dana.okafor@example.com,2/11/2026,9:00 AM,Mat Pilates,Tess,10-Class Pack,Late Cancel
+1004,"Patel, Sam",sam.patel@example.com,3/3/2026,7:30 AM,Sunrise Vinyasa,Kenji,Drop-In,Signed In
+1004,"Patel, Sam",sam.patel@example.com,3/17/2026,7:30 AM,Sunrise Vinyasa,Kenji,Drop-In,Signed In
