@@ -9,7 +9,7 @@ const contact = document.getElementById('contact');
 if (CONFIG.contactEmail) {
   contact.href = 'mailto:' + CONFIG.contactEmail;
   contact.textContent = CONFIG.contactEmail;
-} else contact.parentElement.remove();
+} else contact.closest('.fcol').remove();
 
 // A made-up member at a made-up studio, for the phone on this page.
 const sample = {
