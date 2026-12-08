@@ -106,9 +106,6 @@
           <p id="accountMsg" class="hint"></p>
           <div id="buyBox" class="buybox">
             <p id="buyFor" class="hint"></p>
-            <div class="row" id="buyRow" style="margin-top:0">
-              <button type="button" id="buyList">Unlock the rest</button>
-            </div>
           </div>
           <div id="payBox" hidden>
             <div id="checkout"></div>
@@ -116,21 +113,12 @@
           </div>
           <p id="buyMsg"></p>
           <p id="unlockMsg" role="status"></p>
-          <div class="row">
+          <div class="row" id="actionRow">
+            <button type="button" id="buyList">Unlock the rest</button>
             <button type="button" id="dlLinks">Download member links (CSV)</button>
             <button type="button" class="secondary" id="dlStudio">Download studio image</button>
           </div>
-          <details class="more" id="paidBox">
-            <summary>Already paid?</summary>
-            <p class="hint" id="paidHint">Sign in with the email you paid with and the full list unlocks here. Or paste the unlock code from your receipt email.</p>
-            <div class="row" style="margin-top:0" id="signInRow">
-              <input id="buyerEmail" type="email" autocomplete="email" placeholder="Email you paid with" style="flex:1">
-              <button type="button" class="secondary" id="signInBtn">Email me a sign-in link</button>
-            </div>
-            <p id="paidMsg" role="status"></p>
-            <label for="code">Unlock code</label>
-            <div class="row" style="margin-top:0"><input id="code" placeholder="Paste the code from your receipt email" style="flex:1"><button type="button" id="unlockBtn">Unlock</button></div>
-          </details>
+          <input type="hidden" id="code">
           <details class="more">
             <summary>How to send them</summary>
             <ol class="hint">

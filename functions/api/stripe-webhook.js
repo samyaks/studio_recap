@@ -169,7 +169,7 @@ export async function handleStripeWebhook(request, env, { fetchImpl = fetch, now
     'Your unlock code:',
     code,
     '',
-    `If you paid on the recap page, it has already unlocked. Keep this code for when you come back later or use another computer: open ${site}/create.html and load your export. In step 3, type your studio name as "${name}" and pick ${year} (spacing, capitals and punctuation don't matter). Then paste the code under "Already paid?" in step 5. Your links and images will stop saying PREVIEW.`,
+    `If you paid on the recap page, it has already unlocked, and your links and studio image can be downloaded from there. If you need them again, reply to this email and we'll help. The recap tool is at ${site}/create.html.`,
     '',
     `If the studio name is spelled wrong, reply with the right spelling and we'll send a new code, since members see the name on their recaps.`,
     '',
