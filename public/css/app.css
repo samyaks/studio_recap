@@ -254,7 +254,7 @@ tr.pick:hover, tr.pick.on { background: #f0f5f2; }
 .site-footer.compact { display: flex; flex-direction: column; gap: 12px; }
 #flow.solo + .site-footer.compact { align-items: center; text-align: center; }
 #flow.solo + .site-footer.compact .mor-pill { align-self: center; }
-.logo { display: inline-flex; align-items: center; gap: 8px; }
-.logo img { display: block; width: 28px; height: 28px; }
+.logo { display: inline-flex; align-items: center; }
+.logo img { display: block; height: 32px; width: auto; }
 .foot-name { display: flex; align-items: center; gap: 8px; }
 .foot-name img { display: block; width: 24px; height: 24px; }
