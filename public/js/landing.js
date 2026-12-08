@@ -1,15 +1,9 @@
 import { CONFIG } from './config.js';
 import { encodePayload } from './lib/codec.js';
-import { safeUrl } from './lib/cards.js';
 import { SAMPLE_STUDIO } from './lib/sample.js';
 
 document.querySelectorAll('[data-product-name]').forEach((e) => { e.textContent = CONFIG.productName; });
 document.querySelectorAll('[data-price]').forEach((e) => { e.textContent = CONFIG.price; });
-
-const buy = document.getElementById('buy');
-// Without a payment link, buying happens inside the owner tool, after the owner has seen their own samples.
-if (safeUrl(CONFIG.paymentLink)) buy.href = CONFIG.paymentLink;
-else { buy.href = 'create.html'; buy.removeAttribute('target'); buy.removeAttribute('rel'); }
 
 const contact = document.getElementById('contact');
 if (CONFIG.contactEmail) {
