@@ -484,15 +484,7 @@ function paintAccount() {
   paintWizard();
   const email = state.account && state.account.email;
   const paid = paidForThisStudio();
-  if (email) {
-    $('accountMsg').textContent = `Signed in as ${email}.`;
-    $('signInRow').hidden = true;
-    $('paidHint').textContent = `Paid with another email? Paste the unlock code from your receipt email.`;
-  } else {
-    $('accountMsg').textContent = '';
-    $('signInRow').hidden = false;
-    $('paidHint').textContent = 'Sign in with the email you paid with and the full list unlocks here. Or paste the unlock code from your receipt email.';
-  }
+  $('accountMsg').textContent = email ? `Signed in as ${email}.` : '';
   const n = state.result && state.result.summary.members;
   $('buyList').textContent = n ? `Unlock all ${n.toLocaleString('en-US')} links for ${CONFIG.price}` : `Unlock the rest for ${CONFIG.price}`;
   const name = typedStudioName();
@@ -506,8 +498,9 @@ function paintAccount() {
   $('dlLinks').className = full ? '' : 'secondary';
   $('dlLinks').textContent = full ? (n ? `Download all ${n.toLocaleString('en-US')} member links (CSV)` : 'Download member links (CSV)') : 'Download the 2 free links (CSV)';
   $('dlStudio').hidden = !full;
-  $('buyBox').hidden = done || paying() || !!pay.paid || !!pay.completed;
-  $('paidBox').hidden = done;
+  const hideBuy = done || paying() || !!pay.paid || !!pay.completed;
+  $('buyBox').hidden = hideBuy;
+  $('buyList').hidden = hideBuy;
 }
 
 async function refreshAccount() {
@@ -521,14 +514,6 @@ async function refreshAccount() {
   await checkUnlock();
 }
 
-function buyerEmail() {
-  return ((state.account && state.account.email) || $('buyerEmail').value || '').trim();
-}
-
-function validBuyerEmail(email) {
-  return email.length > 0 && email.length <= 200 && !/\s/.test(email) && email.split('@').length === 2 && email[0] !== '@' && !email.endsWith('@');
-}
-
 // ---------- Paying inside the page ----------
 // Stripe's card form opens in step 5 (embedded Checkout), so the owner never leaves this page and
 // their upload, columns and settings stay loaded. While it is open, /api/checkout-status is asked
@@ -539,7 +524,7 @@ const POLL_MS = 4000;
 const FAST_POLL_MS = 1500; // after Stripe says the form is done
 const POLL_LIMIT_MS = 45 * 60 * 1000;
 const WATCH_AFTER_CLOSE_MS = 2 * 60 * 1000;
-const EMAIL_FALLBACK = 'If you paid, your unlock code is on its way by email. Paste it under Already paid below.';
+const EMAIL_FALLBACK = `If you paid, your receipt is on its way by email. If this page doesn't unlock in a few minutes, ${CONFIG.contactEmail ? 'write to ' + CONFIG.contactEmail : 'write to us'} and we'll send your links.`;
 let pollTimer = null;
 let pollStarted = 0;
 let pollLimit = POLL_LIMIT_MS;
@@ -597,7 +582,6 @@ function stopWithEmailFallback(text = EMAIL_FALLBACK) {
   if (formDone && pay.session) pay.completed = pay.session; // keeps Buy hidden
   closeCheckout();
   setMsg('buyMsg', text, 'hint');
-  $('paidBox').open = true;
 }
 
 async function applyPaid(data, id) {
@@ -612,11 +596,10 @@ async function applyPaid(data, id) {
   pay.paid = id;
   try { await checkUnlock(); } finally { closeCheckout(); }
   if (state.unlocked) {
-    setMsg('buyMsg', 'Paid, thank you. Everything is unlocked, so download your links below. Your receipt and unlock code are also on their way to your email, in case you come back later.', 'ok');
+    setMsg('buyMsg', 'Paid, thank you. Everything is unlocked, so download your links below. Your receipt is also on its way to your email.', 'ok');
     $('dlLinks').scrollIntoView({ behavior: 'smooth', block: 'center' });
   } else {
-    setMsg('buyMsg', `Payment received for "${data.studioName}", ${data.year}, but this page couldn't unlock with it. Your code is filled in under Already paid and is also in your email.`, 'err');
-    $('paidBox').open = true;
+    setMsg('buyMsg', `Payment received for "${data.studioName}", ${data.year}, but this page couldn't unlock with it. ${CONFIG.contactEmail ? 'Write to ' + CONFIG.contactEmail : 'Write to us'} and we'll sort it out.`, 'err');
   }
 }
 
@@ -773,26 +756,6 @@ $('payCancel').addEventListener('click', async () => {
   schedulePoll(FAST_POLL_MS);
 });
 
-$('signInBtn').addEventListener('click', async () => {
-  const email = buyerEmail();
-  if (!validBuyerEmail(email)) { setMsg('paidMsg', 'Add the email you paid with.', 'err'); return; }
-  $('signInBtn').disabled = true;
-  setMsg('paidMsg', 'Sending a sign-in link...');
-  try {
-    const res = await fetch('/api/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email }),
-    });
-    if (res.ok) setMsg('paidMsg', `Check ${email} for a sign-in link. It expires in 15 minutes.`, 'ok');
-    else if (res.status === 500) setMsg('paidMsg', "Sign-in isn't set up on this site yet.", 'err');
-    else setMsg('paidMsg', "The sign-in email didn't send. Try again.", 'err');
-  } catch {
-    setMsg('paidMsg', "The sign-in email didn't send. Try again.", 'err');
-  }
-  $('signInBtn').disabled = false;
-});
-
 let unlockSeq = 0;
 async function checkUnlock() {
   const seq = ++unlockSeq;
@@ -825,8 +788,6 @@ async function checkUnlock() {
   if (state.unlocked && pay.session && !pay.paid && !pay.completed) closeCheckout();
   paintAccount();
 }
-$('unlockBtn').addEventListener('click', checkUnlock);
-$('code').addEventListener('change', checkUnlock);
 
 refreshAccount();
 

@@ -55,7 +55,7 @@ The webhook emails the buyer their code. If a sale had no studio name, or you wa
 node scripts/make-unlock-code.mjs "Studio Name" 2026
 ```
 
-If they come back later, they paste the code under "Already paid?" in step 5 and their links and images lose the PREVIEW mark. The code only works for that studio name and year (case, spaces and punctuation don't matter).
+There is no "Already paid?" box on the page: the page unlocks itself right after payment. If a studio needs its links again, they reply to the receipt email; make a code by hand as above and help them from there. The code only works for that studio name and year (case, spaces and punctuation don't matter).
 
 ## Errors
 
