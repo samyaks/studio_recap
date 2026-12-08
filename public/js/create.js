@@ -493,10 +493,11 @@ function paintAccount() {
     ? `This unlocks "${name}" for ${year}. Members see that name on their recaps, so check the spelling first.`
     : 'Add your studio name first: go back to step 3, Make it yours.';
   const done = paid || state.unlocked;
-  // Before unlock, the main action is paying; the free links are a side option and the studio image waits.
+  // One main action at a time. Locked: the main button pays, and the two free links are a small text
+  // link beside it. Unlocked: the main button downloads everything, and the studio image appears.
   const full = state.unlocked;
-  $('dlLinks').className = full ? '' : 'secondary';
-  $('dlLinks').textContent = full ? (n ? `Download all ${n.toLocaleString('en-US')} member links (CSV)` : 'Download member links (CSV)') : 'Download the 2 free links (CSV)';
+  $('dlLinks').className = full ? '' : 'link';
+  $('dlLinks').textContent = full ? (n ? `Download all ${n.toLocaleString('en-US')} member links (CSV)` : 'Download member links (CSV)') : 'Or download the 2 free sample links (CSV)';
   $('dlStudio').hidden = !full;
   const hideBuy = done || paying() || !!pay.paid || !!pay.completed;
   $('buyBox').hidden = hideBuy;

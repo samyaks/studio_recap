@@ -123,7 +123,7 @@ export async function makeStudioImage(summary, studio, { preview }) {
     [summary.totalHours.toLocaleString('en-US'), 'hours of moving'],
     [summary.members.toLocaleString('en-US'), 'people in the room'],
   ];
-  let y = 520;
+  let y = 500;
   for (const [num, label] of stats) {
     ctx.font = '850 120px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
     ctx.fillText(num, pad, y);
@@ -131,17 +131,21 @@ export async function makeStudioImage(summary, studio, { preview }) {
     ctx.font = '600 44px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
     ctx.fillText(label, pad, y + 62);
     ctx.globalAlpha = 1;
-    y += 230;
+    y += 205;
   }
+  y += 15;
   if (summary.topClasses && summary.topClasses[0]) {
     ctx.globalAlpha = 0.8;
     ctx.font = '600 40px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
     ctx.fillText('Most loved class', pad, y);
     ctx.globalAlpha = 1;
-    ctx.fillText(fitText(ctx, summary.topClasses[0][0], W - pad * 2, 70, 36, 800), pad, y + 76);
+    ctx.fillText(fitText(ctx, summary.topClasses[0][0], W - pad * 2, 70, 36, 800), pad, y + 70);
   }
   if (studio.handle) {
-    ctx.fillText(fitText(ctx, '@' + String(studio.handle).replace(/^@/, ''), W - pad * 2, 44, 30, 600), pad, H - 70);
+    // Sits below the last block with clear space: the class name ends near y=1220, the handle starts near y=1258.
+    ctx.globalAlpha = 0.85;
+    ctx.fillText(fitText(ctx, '@' + String(studio.handle).replace(/^@/, ''), W - pad * 2, 44, 30, 600), pad, H - 60);
+    ctx.globalAlpha = 1;
   }
   if (preview) {
     ctx.save();

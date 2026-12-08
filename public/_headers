@@ -9,6 +9,19 @@
 /create
   ! Content-Security-Policy
   Content-Security-Policy: default-src 'self'; img-src 'self' blob: data: https://*.stripe.com https://*.link.com; style-src 'self' 'unsafe-inline'; script-src 'self' https://js.stripe.com https://*.js.stripe.com https://checkout.stripe.com; connect-src 'self' https://api.stripe.com https://checkout.stripe.com https://link.com https://*.link.com; frame-src 'self' https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://checkout.stripe.com https://link.com https://*.link.com; frame-ancestors 'self'; base-uri 'none'; form-action 'none'
+  Cache-Control: no-cache
 /create.html
   ! Content-Security-Policy
   Content-Security-Policy: default-src 'self'; img-src 'self' blob: data: https://*.stripe.com https://*.link.com; style-src 'self' 'unsafe-inline'; script-src 'self' https://js.stripe.com https://*.js.stripe.com https://checkout.stripe.com; connect-src 'self' https://api.stripe.com https://checkout.stripe.com https://link.com https://*.link.com; frame-src 'self' https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://checkout.stripe.com https://link.com https://*.link.com; frame-ancestors 'self'; base-uri 'none'; form-action 'none'
+  Cache-Control: no-cache
+
+# Always re-check pages, scripts and styles, so a deploy can't leave a browser running new HTML with an old script.
+# /create and /create.html carry their Cache-Control in their own blocks above: a path may appear only once in this file.
+/js/*
+  Cache-Control: no-cache
+/css/*
+  Cache-Control: no-cache
+/*.html
+  Cache-Control: no-cache
+/
+  Cache-Control: no-cache
