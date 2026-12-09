@@ -499,6 +499,7 @@ function paintAccount() {
   $('dlLinks').className = full ? '' : 'link';
   $('dlLinks').textContent = full ? (n ? `Download all ${n.toLocaleString('en-US')} member links (CSV)` : 'Download member links (CSV)') : 'Or download the 2 free sample links (CSV)';
   $('dlStudio').hidden = !full;
+  if (!full) $('shareBox').hidden = true;
   const hideBuy = done || paying() || !!pay.paid || !!pay.completed;
   $('buyBox').hidden = hideBuy;
   $('buyList').hidden = hideBuy;
@@ -802,6 +803,29 @@ function download(blob, name) {
 
 function slug(s) { return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'studio'; }
 
+// After a full download, invite the owner to pass Studio Recap on to another studio owner.
+function showShare() { $('shareBox').hidden = false; }
+
+$('shareApp').addEventListener('click', async () => {
+  const url = `${location.origin}/`;
+  const text = "I just made year-in-review recaps for my members with Studio Recap. It's free to try with your own spreadsheet:";
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: 'Studio Recap', text, url });
+      setMsg('shareMsg', 'Thanks for sharing it.', 'ok');
+    } catch (e) {
+      if (e && e.name !== 'AbortError') setMsg('shareMsg', `Copy this link to share: ${url}`, 'warn');
+    }
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(`${text} ${url}`);
+    setMsg('shareMsg', 'Link copied. Paste it in a message or email.', 'ok');
+  } catch {
+    setMsg('shareMsg', `Copy this link to share: ${url}`, 'warn');
+  }
+});
+
 $('dlLinks').addEventListener('click', async () => {
   if (!state.result) return;
   await checkUnlock();
@@ -819,6 +843,7 @@ $('dlLinks').addEventListener('click', async () => {
   // The BOM makes Excel read accented names correctly.
   download(new Blob(['\ufeff' + toCSV(rows)], { type: 'text/csv;charset=utf-8' }), `${slug(s.name)}-${s.year}-recap-links${state.unlocked ? '' : '-sample'}.csv`);
   const extra = state.unlocked ? '' : ' These are the sample links. The rest download after unlock.';
+  if (state.unlocked) showShare();
   setMsg('unlockMsg', `${rows.length - 1} links downloaded${noEmail ? `; ${noEmail} have no email in your export, so match them by member ID or name` : ''}.${extra}`, state.unlocked ? 'ok' : 'warn');
 });
 
@@ -831,5 +856,5 @@ $('dlStudio').addEventListener('click', async () => {
   }
   const s = studio();
   const blob = await makeStudioImage(state.result.summary, s, { preview: !state.unlocked });
-  if (blob) download(blob, `${slug(s.name)}-${s.year}-studio.png`);
+  if (blob) { download(blob, `${slug(s.name)}-${s.year}-studio.png`); showShare(); }
 });
