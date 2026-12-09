@@ -234,7 +234,6 @@ tr.pick:hover, tr.pick.on { background: #f0f5f2; }
 }
 
 /* The Mor Company: "by mor" pill and the shared footer */
-.brandline { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .mor-pill { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 4px 10px 4px 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); font-size: 12px; font-weight: 600; text-decoration: none; }
 .mor-pill img { display: block; width: 20px; height: 20px; }
 .mor-pill:hover { border-color: var(--muted); }
