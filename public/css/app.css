@@ -258,3 +258,12 @@ tr.pick:hover, tr.pick.on { background: #f0f5f2; }
 .logo img { display: block; width: 32px; height: 32px; }
 .foot-name { display: flex; align-items: center; gap: 8px; }
 .foot-name img { display: block; width: 24px; height: 24px; }
+
+/* Share prompt, shown after a full download */
+.share-box { margin-top: 20px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.share-box p { margin: 0; }
+.share-box .share-title { font-weight: 700; color: var(--ink); }
+.share-box .hint { margin-top: 4px; }
+.share-box .row { margin-top: 12px; }
+#shareMsg { margin-top: 8px; font-size: 14px; }
+#shareMsg:empty { display: none; }
